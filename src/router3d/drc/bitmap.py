@@ -127,7 +127,7 @@ class Bitmap:
             for x in range(xmin, xmax + 1):
                 for y in range(ymin, ymax + 1):
                     try:
-                        self._bitmap[x][y].update("blk", blk.instanceName)
+                        self[x, y].update("blk", blk.instanceName)
                     except:
                         pass
 
@@ -146,80 +146,80 @@ class Bitmap:
             ori = orientations[Port1.port.orientation]
             loc = (np.array(Port1.port.center) / self._resolution).astype(np.int32)
 
-            while self._bitmap[loc[0]][loc[1]].type == "blk":
+            while self[loc[0], loc[1]].type == "blk":
                 loc += ori
             if Port1.port.orientation == 0 or Port1.port.orientation == 180:
                 if (
-                    self._bitmap[loc[0]][loc[1] + 1].type == "empty"
-                    and self._bitmap[loc[0]][loc[1] - 1].type == "empty"
+                    self[loc[0], loc[1] + 1].type == "empty"
+                    and self[loc[0], loc[1] - 1].type == "empty"
                 ):
                     pass
                 elif (
-                    self._bitmap[loc[0]][loc[1] + 1].type != "empty"
-                    and self._bitmap[loc[0]][loc[1] - 1].type != "empty"
+                    self[loc[0], loc[1] + 1].type != "empty"
+                    and self[loc[0], loc[1] - 1].type != "empty"
                 ):
                     assert 0
-                elif self._bitmap[loc[0]][loc[1] + 1].type != "empty":
+                elif self[loc[0], loc[1] + 1].type != "empty":
                     loc += np.array([0, -1])
                 else:
                     loc += np.array([0, 1])
             else:
                 if (
-                    self._bitmap[loc[0] + 1][loc[1]].type == "empty"
-                    and self._bitmap[loc[0] - 1][loc[1]].type == "empty"
+                    self[loc[0] + 1, loc[1]].type == "empty"
+                    and self[loc[0] - 1, loc[1]].type == "empty"
                 ):
                     pass
                 elif (
-                    self._bitmap[loc[0] + 1][loc[1]].type != "empty"
-                    and self._bitmap[loc[0] - 1][loc[1]].type != "empty"
+                    self[loc[0] + 1, loc[1]].type != "empty"
+                    and self[loc[0] - 1, loc[1]].type != "empty"
                 ):
                     assert 0
-                elif self._bitmap[loc[0] + 1][loc[1]].type != "empty":
+                elif self[loc[0] + 1, loc[1]].type != "empty":
                     loc += np.array([-1, 0])
                 else:
                     loc += np.array([1, 0])
             for _ in range(port_length):
-                self._bitmap[loc[0]][loc[1]].update("port", net_name)
+                self[loc[0], loc[1]].update("port", net_name)
                 Port1.port_grids.append((loc[0], loc[1]))
                 loc += ori
 
             ori = orientations[Port2.port.orientation]
             loc = (np.array(Port2.port.center) / self._resolution).astype(np.int32)
-            while self._bitmap[loc[0]][loc[1]].type == "blk":
+            while self[loc[0], loc[1]].type == "blk":
                 loc += ori
             # only support 0/90/180/270 orientaion now
             if Port2.port.orientation == 0 or Port2.port.orientation == 180:
                 if (
-                    self._bitmap[loc[0]][loc[1] + 1].type == "empty"
-                    and self._bitmap[loc[0]][loc[1] - 1].type == "empty"
+                    self[loc[0], loc[1] + 1].type == "empty"
+                    and self[loc[0], loc[1] - 1].type == "empty"
                 ):
                     pass
                 elif (
-                    self._bitmap[loc[0]][loc[1] + 1].type != "empty"
-                    and self._bitmap[loc[0]][loc[1] - 1].type != "empty"
+                    self[loc[0], loc[1] + 1].type != "empty"
+                    and self[loc[0], loc[1] - 1].type != "empty"
                 ):
                     assert 0
-                elif self._bitmap[loc[0]][loc[1] + 1].type != "empty":
+                elif self[loc[0], loc[1] + 1].type != "empty":
                     loc += np.array([0, -1])
                 else:
                     loc += np.array([0, 1])
             else:
                 if (
-                    self._bitmap[loc[0] + 1][loc[1]].type == "empty"
-                    and self._bitmap[loc[0] - 1][loc[1]].type == "empty"
+                    self[loc[0] + 1, loc[1]].type == "empty"
+                    and self[loc[0] - 1, loc[1]].type == "empty"
                 ):
                     pass
                 elif (
-                    self._bitmap[loc[0] + 1][loc[1]].type != "empty"
-                    and self._bitmap[loc[0] - 1][loc[1]].type != "empty"
+                    self[loc[0] + 1, loc[1]].type != "empty"
+                    and self[loc[0] - 1, loc[1]].type != "empty"
                 ):
                     assert 0
-                elif self._bitmap[loc[0] + 1][loc[1]].type != "empty":
+                elif self[loc[0] + 1, loc[1]].type != "empty":
                     loc += np.array([-1, 0])
                 else:
                     loc += np.array([1, 0])
             for _ in range(port_length):
-                self._bitmap[loc[0]][loc[1]].update("port", net_name)
+                self[loc[0], loc[1]].update("port", net_name)
                 Port2.port_grids.append((loc[0], loc[1]))
                 loc += ori
 
@@ -228,17 +228,17 @@ class Bitmap:
     def __getitem__(self, index):
         if len(index) == 2:
             x, y = index
-            return self._bitmap[x][y][0]
+            return self._bitmap[x, y, 0]
         x, y, z = index
-        return self._bitmap[x][y][z]
+        return self._bitmap[x, y, z]
 
     def __setitem__(self, index, value):
         if len(index) == 2:
             x, y = index
-            self._bitmap[x][y][0] = value
+            self._bitmap[x, y, 0] = value
         else:
             x, y, z = index
-            self._bitmap[x][y][z] = value
+            self._bitmap[x, y, z] = value
 
     @property
     def bitMap(self):

@@ -1,7 +1,7 @@
 import unittest
 from types import SimpleNamespace
 
-from src.router3d.drc.bitmap import Bitmap
+from src.router3d.drc.bitmap import Bitmap, bitmapNode
 
 
 class TestBitmap(unittest.TestCase):
@@ -66,6 +66,30 @@ class TestBitmap(unittest.TestCase):
         bitmap = Bitmap(die_size=((0, 0), (5, 5)))
 
         self.assertIs(bitmap.bitMap, bitmap._bitmap)
+
+    def test_update_changes_node_type_and_tracks_waveguides(self):
+        node = bitmapNode()
+
+        node.update("waveguide", id="net-1", wgtype=90)
+
+        self.assertEqual(node.type, 90)
+        self.assertEqual(node.netID, ["net-1"])
+        self.assertEqual(node._wgtype, {"net-1": 90})
+        self.assertEqual(node.length, 1)
+
+        node.update("waveguide", id="net-2", wgtype=180)
+
+        self.assertEqual(node.type, "compound")
+        self.assertEqual(node.netID, ["net-1", "net-2"])
+        self.assertEqual(node._wgtype, {"net-1": 90, "net-2": 180})
+        self.assertEqual(node.length, 2)
+
+        node.update("empty")
+
+        self.assertEqual(node.type, "empty")
+        self.assertEqual(node.netID, [])
+        self.assertEqual(node._wgtype, {})
+        self.assertEqual(node.length, 0)
 
 
 if __name__ == '__main__':
