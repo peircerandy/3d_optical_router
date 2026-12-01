@@ -223,6 +223,23 @@ class Bitmap:
                 Port2.port_grids.append((loc[0], loc[1]))
                 loc += ori
 
+        
+        
+    def __getitem__(self, index):
+        if len(index) == 2:
+            x, y = index
+            return self._bitmap[x][y][0]
+        x, y, z = index
+        return self._bitmap[x][y][z]
+
+    def __setitem__(self, index, value):
+        if len(index) == 2:
+            x, y = index
+            self._bitmap[x][y][0] = value
+        else:
+            x, y, z = index
+            self._bitmap[x][y][z] = value
+
     @property
     def bitMap(self):
         return self._bitmap
