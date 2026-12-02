@@ -226,22 +226,32 @@ class Bitmap:
         
         
     def __getitem__(self, index):
-        if len(index) == 2:
-            x, y = index
-            return self._bitmap[x, y, 0]
-        x, y, z = index
-        return self._bitmap[x, y, z]
+        if isinstance(index, tuple):
+            if len(index) == 2:
+                x, y = index
+                return self._bitmap[x, y, 0]
+            x, y, z = index
+            return self._bitmap[x, y, z]
+        # Supports chained indexing: bitmap[x][y] -> defaults to layer 0
+        return self._bitmap[index, :, 0]
 
     def __setitem__(self, index, value):
-        if len(index) == 2:
-            x, y = index
-            self._bitmap[x, y, 0] = value
+        if isinstance(index, tuple):
+            if len(index) == 2:
+                x, y = index
+                self._bitmap[x, y, 0] = value
+            else:
+                x, y, z = index
+                self._bitmap[x, y, z] = value
         else:
-            x, y, z = index
-            self._bitmap[x, y, z] = value
+            self._bitmap[index, :, 0] = value
+
+    @property
+    def shape(self):
+        return self._bitmap.shape
 
     @property
     def bitMap(self):
-        return self._bitmap
+        return self
         
         

@@ -62,10 +62,25 @@ class TestBitmap(unittest.TestCase):
 
         self.assertIs(bitmap[1, 2, 1], value)
 
-    def test_bitMap_returns_backing_array(self):
-        bitmap = Bitmap(die_size=((0, 0), (5, 5)))
+    def test_bitMap_returns_self_and_exposes_shape(self):
+        bitmap = Bitmap(die_size=((0, 0), (5, 5)), layers=2)
 
-        self.assertIs(bitmap.bitMap, bitmap._bitmap)
+        self.assertIs(bitmap.bitMap, bitmap)
+        self.assertEqual(bitmap.bitMap.shape, (5, 5, 2))
+
+    def test_chained_2d_indexing_defaults_to_layer_zero(self):
+        bitmap = Bitmap(die_size=((0, 0), (5, 5)), layers=2)
+
+        bitmap.bitMap[1][2].update("blk", "inst-0")
+
+        self.assertEqual(bitmap[1, 2, 0].type, "blk")
+        self.assertEqual(bitmap[1, 2, 0].blkID, "inst-0")
+        self.assertEqual(bitmap[1, 2, 1].type, "empty")
+
+        replacement = bitmapNode()
+        bitmap.bitMap[3][4] = replacement
+        self.assertIs(bitmap[3, 4, 0], replacement)
+        self.assertIsNot(bitmap[3, 4, 1], replacement)
 
     def test_update_changes_node_type_and_tracks_waveguides(self):
         node = bitmapNode()
