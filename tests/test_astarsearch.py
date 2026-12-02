@@ -1,0 +1,77 @@
+"""Focused tests for the router's 3D A* state and neighbor behavior."""
+
+from pathlib import Path
+import sys
+import unittest
+from types import SimpleNamespace
+
+src_path = str(Path(__file__).resolve().parents[1] / "src")
+if src_path not in sys.path:
+    sys.path.insert(0, src_path)
+
+from router3d.routing.astarsearch import AstarSearch, GridAstarNode
+
+
+def make_search():
+    search = AstarSearch.__new__(AstarSearch)
+    search.access_points = {(3, 4)}
+    search.layers = {0: {}, 1: {}}
+    search.nextSteps = {0: {0: []}, 1: {0: []}}
+    search.endNode = GridAstarNode(pos=(3, 4, 180, 0))
+    search.connect_th = 1
+    search.routing_bound = ((0, 0), (10, 10))
+    search.taper_steps = 2
+    search.vAllNodesMap = {}
+    search._bStrictDRC = True
+    search._net = SimpleNamespace(netName="net-1")
+    return search
+
+
+class AStarSearchTests(unittest.TestCase):
+    def test_grid_node_preserves_layer_and_supports_legacy_2d_position(self):
+        node_3d = GridAstarNode(pos=(2, 5, 90, 1))
+        node_2d = GridAstarNode(pos=(2, 5, 90))
+
+        self.assertEqual(node_3d.pos, (2, 5, 90, 1))
+        self.assertEqual(node_3d.layer, 1)
+        self.assertEqual(node_2d.pos, (2, 5, 90, 0))
+        self.assertEqual(node_2d.layer, 0)
+
+    def test_connection_requires_same_layer_and_opposite_orientation(self):
+        search = make_search()
+
+        self.assertTrue(search.check_connection((3, 4, 0, 0), (8, 7, 180, 0)))
+        self.assertFalse(search.check_connection((3, 4, 0, 0), (3, 4, 180, 1)))
+        self.assertFalse(search.check_connection((3, 4, 0, 0), (3, 4, 90, 0)))
+
+    def test_find_neighbors_adds_in_bounds_transition_to_other_layer(self):
+        search = make_search()
+        current = GridAstarNode(pos=(5, 5, 0, 0), neighbors={})
+
+        search.findNeighbors(current)
+
+        self.assertEqual(len(current.neighbors), 1)
+        neighbor, move_type = next(iter(current.neighbors.items()))
+        self.assertEqual(move_type, "via_3d")
+        self.assertEqual(neighbor.pos, (7, 5, 0, 1))
+        self.assertIn(neighbor.pos, search.vAllNodesMap)
+
+    def test_find_neighbors_omits_transition_outside_routing_bounds(self):
+        search = make_search()
+        current = GridAstarNode(pos=(9, 5, 0, 0), neighbors={})
+
+        search.findNeighbors(current)
+
+        self.assertEqual(current.neighbors, {})
+
+    def test_better_route_updates_node_cost(self):
+        search = make_search()
+        neighbor = GridAstarNode(pos=(1, 1, 0, 0), cost_g=5)
+
+        self.assertTrue(search.bNeedUpdate(neighbor, 3))
+        self.assertFalse(search.bNeedUpdate(neighbor, 5))
+        self.assertFalse(search.bNeedUpdate(neighbor, 7))
+
+
+if __name__ == "__main__":
+    unittest.main()
