@@ -369,16 +369,15 @@ class DrcManager(object):
         checkstep = self.checkSteps[check_ori]
         checkX = currentNode_pos[0]
         checkY = currentNode_pos[1]
+        layer = currentNode_pos[3] if len(currentNode_pos) > 3 else 0
         nb_type = step[3]  # check type
         dbNets = self._cirdb.dbNets
 
-        checkcrossing = self.checkSingleNode
-        if self.resolution > 1:
-            checkBitmap = self.checkSingleNode
-        elif enable_prediction:
-            checkBitmap = self.checkSingleNode
-        else:
-            checkBitmap = self.checkSingleNode
+        def check_node(index, check_net=None):
+            return self.checkSingleNode((*index[:3], layer), check_net)
+
+        checkcrossing = check_node
+        checkBitmap = check_node
 
         match nb_type:
             case "straight_0":
@@ -1428,7 +1427,8 @@ class DrcManager(object):
         return (False, "empty", None)
 
     def checkSingleNode(self, index, check_net=None):  # Acspoints
-        ans = self._bitmap.bitMap[index[0], index[1]]
+        layer = index[3] if len(index) > 3 else 0
+        ans = self._bitmap.bitMap[index[0], index[1], layer]
         match ans.type:
             case "empty":
                 return (False, ans.type, None)
