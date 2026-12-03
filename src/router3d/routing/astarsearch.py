@@ -499,9 +499,16 @@ class AstarSearch:
             endPos = self.end_port.port_grids[0]
 
         self.access_points = set(self.end_port.port_grids)
+        end_routing_layer = getattr(self.end_port, "routing_layer", None) or 0
 
         self.endNode = GridAstarNode(
-            pos=(endPos[0], endPos[1], self.end_port.orientation), crossing_budget=0
+            pos=(
+                endPos[0],
+                endPos[1],
+                self.end_port.orientation,
+                end_routing_layer,
+            ),
+            crossing_budget=0,
         )
 
         """To do: find start point considering the taper length
@@ -509,9 +516,15 @@ class AstarSearch:
         self.startNode = []
 
         startPos = self.start_port.port_grids[0]
+        start_routing_layer = getattr(self.start_port, "routing_layer", None) or 0
         self.startNode.append(
             GridAstarNode(
-                pos=(startPos[0], startPos[1], self.start_port.orientation),
+                pos=(
+                    startPos[0],
+                    startPos[1],
+                    self.start_port.orientation,
+                    start_routing_layer,
+                ),
                 cost_g=0,
                 cost_f=self.costH(startPos, endPos),
                 straight_count=0,

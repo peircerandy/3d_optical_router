@@ -128,6 +128,8 @@ class dBPort(BaseModel):
     orientation: float
 
     netName: str = None
+    pin_layer: Any = None
+    routing_layer: Optional[int] = None
     port_grids: list = []
     idBlk: int
     instanceName: str  # Used to locate the instance box
@@ -698,6 +700,7 @@ class CustomSchematic(object):
                     center=np.array([x, y]),
                     width=pin_setting["pin_width"],
                     orientation=new_pin_orient,
+                    pin_layer=pin_setting.get("pin_layer"),
                     instanceName=name,
                     idBlk=portID,
                 )

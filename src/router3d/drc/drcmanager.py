@@ -20,7 +20,39 @@ class DrcManager(object):
 
         self.dieSize = Cirdb.schematic.settings.die_area  # Shape: [[],[]]
         self.resolution = config.dr.grid_resolution
-        self._bitmap = Bitmap(self.dieSize, self.resolution)
+        dr_config = config.dr
+        layer_config = (
+            dr_config.get("layers")
+            if isinstance(dr_config, dict)
+            else getattr(dr_config, "layers", None)
+        )
+        if not layer_config:
+            layer_config = {
+                0: {"gds_layer": [1, 0]},
+                1: {"gds_layer": [2, 0]},
+            }
+
+        self._gds_layer_to_routing_layer = {}
+        for routing_layer_id, layer_info in layer_config.items():
+            routing_layer_id = int(routing_layer_id)
+            gds_layer = layer_info.get("gds_layer", [routing_layer_id + 1, 0])
+            if isinstance(gds_layer, (int, np.integer)):
+                gds_layer = (int(gds_layer), 0)
+            else:
+                gds_layer = tuple(int(value) for value in gds_layer)
+                if len(gds_layer) == 1:
+                    gds_layer = (gds_layer[0], 0)
+            if len(gds_layer) != 2:
+                raise ValueError(
+                    f"Expected a GDS layer pair for routing layer {routing_layer_id}, "
+                    f"got {gds_layer!r}"
+                )
+            self._gds_layer_to_routing_layer[gds_layer] = routing_layer_id
+
+        bitmap_layer_count = max(self._gds_layer_to_routing_layer.values()) + 1
+        self._bitmap = Bitmap(
+            self.dieSize, self.resolution, layers=bitmap_layer_count
+        )
         # self._rtree = Spatial()
         self.checkSteps = {
             0: (1, 0),
@@ -71,6 +103,53 @@ class DrcManager(object):
     def initBitmap(self):
         self._bitmap.initMap(self._cirdb.initBlk.values())
 
+    def _routing_layer_for_port(self, port):
+        routing_layer = getattr(port, "routing_layer", None)
+        if routing_layer is None:
+            pin_layer = getattr(port, "pin_layer", None)
+            if pin_layer is None:
+                routing_layer = 0
+            elif isinstance(pin_layer, (int, np.integer)):
+                gds_layer = (int(pin_layer), 0)
+                try:
+                    routing_layer = self._gds_layer_to_routing_layer[gds_layer]
+                except KeyError as error:
+                    raise ValueError(
+                        f"Port {getattr(port, 'port_name', '<unknown>')} uses "
+                        f"unconfigured GDS layer {gds_layer}"
+                    ) from error
+            else:
+                try:
+                    gds_layer = tuple(int(value) for value in pin_layer)
+                except (TypeError, ValueError) as error:
+                    raise ValueError(
+                        f"Port {getattr(port, 'port_name', '<unknown>')} has "
+                        f"invalid pin_layer {pin_layer!r}"
+                    ) from error
+                if len(gds_layer) == 1:
+                    gds_layer = (gds_layer[0], 0)
+                if len(gds_layer) != 2:
+                    raise ValueError(
+                        f"Port {getattr(port, 'port_name', '<unknown>')} has "
+                        f"invalid pin_layer {pin_layer!r}"
+                    )
+                try:
+                    routing_layer = self._gds_layer_to_routing_layer[gds_layer]
+                except KeyError as error:
+                    raise ValueError(
+                        f"Port {getattr(port, 'port_name', '<unknown>')} uses "
+                        f"unconfigured GDS layer {gds_layer}"
+                    ) from error
+
+        routing_layer = int(routing_layer)
+        if routing_layer not in self._gds_layer_to_routing_layer.values():
+            raise ValueError(
+                f"Port {getattr(port, 'port_name', '<unknown>')} uses "
+                f"unconfigured routing layer {routing_layer}"
+            )
+        port.routing_layer = routing_layer
+        return routing_layer
+
     def initPorts(self):
         for ins_name, blk in self._cirdb.initBlk.items():
             spread_ports = self.spread_ports
@@ -93,14 +172,29 @@ class DrcManager(object):
             270.0: np.array([0, -1]),
         }
         ports_num = len(ports)
+        if not ports_num:
+            return
+
+        ports_by_routing_layer = {}
+        for port in ports:
+            routing_layer = self._routing_layer_for_port(port)
+            ports_by_routing_layer.setdefault(routing_layer, []).append(port)
+        if len(ports_by_routing_layer) > 1:
+            for layer_ports in ports_by_routing_layer.values():
+                self.spread_ports(ins_name, layer_ports, ori, spacing)
+            return
+
+        routing_layer = next(iter(ports_by_routing_layer))
+        name = (
+            ins_name + "_" + str(ori)
+            if routing_layer == 0
+            else ins_name + "_" + str(ori) + "_layer" + str(routing_layer)
+        )
         match ports_num:
-            case 0:
-                return
             case 1:
                 Port = ports[0]
                 inst_group = {}
                 nets = {}
-                name = ins_name + "_" + str(ori)
 
                 if Port.netName:
                     net = self._cirdb.dbNets[Port.netName]
@@ -126,10 +220,17 @@ class DrcManager(object):
 
                     step = orientations[Port.orientation]
                     loc = (np.array(ports[0].center) / self.resolution).astype(np.int32)
-                    while self._bitmap.bitMap[loc[0],loc[1]].type == "blk":
+                    while (
+                        self._bitmap.bitMap[
+                            loc[0], loc[1], routing_layer
+                        ].type
+                        == "blk"
+                    ):
                         loc += step
                     for _ in range(self.port_length):
-                        self._bitmap.bitMap[loc[0],loc[1]].update("port", Port.netName)
+                        self._bitmap.bitMap[loc[0], loc[1], routing_layer].update(
+                            "port", Port.netName
+                        )
                         Port.port_grids.append((loc[0], loc[1]))
                         loc += step
             case _:
@@ -152,13 +253,17 @@ class DrcManager(object):
                     ]
                     inst_group = {}
                     nets = {}
-                    name = ins_name + "_" + str(ori)
                     step = orientations[ori]
                     mean_loc = (
                         (np.array(order_ports[0][1]) + np.array(order_ports[-1][1]))
                         / (2 * self.resolution)
                     ).astype(np.int32)
-                    while self._bitmap.bitMap[mean_loc[0],mean_loc[1]].type == "blk":
+                    while (
+                        self._bitmap.bitMap[
+                            mean_loc[0], mean_loc[1], routing_layer
+                        ].type
+                        == "blk"
+                    ):
                         mean_loc += step
                     if CR < 100000:
                         if self.resolution == 1:  # exist some problems
@@ -186,9 +291,9 @@ class DrcManager(object):
                                                 )
                                             ).astype(np.int32)
                                         for _ in range(self.port_length):
-                                            self._bitmap.bitMap[loc[0], loc[1]].update(
-                                                "port", Port.netName
-                                            )
+                                            self._bitmap.bitMap[
+                                                loc[0], loc[1], routing_layer
+                                            ].update("port", Port.netName)
                                             Port.port_grids.append((loc[0], loc[1]))
                                             loc += step
                             else:
@@ -211,9 +316,9 @@ class DrcManager(object):
                                     if net.NetPort1 == Port:
                                         self._cirdb.dbNets[Port.netName].reverse = True
                                     for _ in range(port_len):
-                                        self._bitmap.bitMap[loc[0], loc[1]].update(
-                                            "port", Port.netName
-                                        )
+                                        self._bitmap.bitMap[
+                                            loc[0], loc[1], routing_layer
+                                        ].update("port", Port.netName)
                                         Port.port_grids.append((loc[0], loc[1]))
                                         loc += step
                         elif space > self.resolution:
@@ -250,7 +355,9 @@ class DrcManager(object):
                                     ):
                                         net.reverse = True
                                     for _ in range(port_len):
-                                        self._bitmap.bitMap[loc[0]][loc[1]].update(
+                                        self._bitmap.bitMap[
+                                            loc[0], loc[1], routing_layer
+                                        ].update(
                                             "port", Port.netName
                                         )
                                         Port.port_grids.append((loc[0], loc[1]))
@@ -277,28 +384,36 @@ class DrcManager(object):
                                 for j in range(
                                     int(spread_axis_min), int(spread_axis_max) + 1
                                 ):
-                                    self._bitmap.bitMap[origin_min][j].update("blk", -1)
-                                    self._bitmap.bitMap[origin_max][j].update("blk", -1)
+                                    self._bitmap.bitMap[
+                                        origin_min, j, routing_layer
+                                    ].update("blk", -1)
+                                    self._bitmap.bitMap[
+                                        origin_max, j, routing_layer
+                                    ].update("blk", -1)
                                 for i in range(int(origin_min), int(origin_max)):
-                                    self._bitmap.bitMap[i][spread_axis_min].update(
-                                        "blk", -1
-                                    )
-                                    self._bitmap.bitMap[i][spread_axis_max].update(
-                                        "blk", -1
-                                    )
+                                    self._bitmap.bitMap[
+                                        i, spread_axis_min, routing_layer
+                                    ].update("blk", -1)
+                                    self._bitmap.bitMap[
+                                        i, spread_axis_max, routing_layer
+                                    ].update("blk", -1)
                             else:
                                 for j in range(
                                     int(spread_axis_min), int(spread_axis_max) + 1
                                 ):
-                                    self._bitmap.bitMap[j][origin_min].update("blk", -1)
-                                    self._bitmap.bitMap[j][origin_max].update("blk", -1)
+                                    self._bitmap.bitMap[
+                                        j, origin_min, routing_layer
+                                    ].update("blk", -1)
+                                    self._bitmap.bitMap[
+                                        j, origin_max, routing_layer
+                                    ].update("blk", -1)
                                 for i in range(int(origin_min), int(origin_max)):
-                                    self._bitmap.bitMap[spread_axis_min][i].update(
-                                        "blk", -1
-                                    )
-                                    self._bitmap.bitMap[spread_axis_max][i].update(
-                                        "blk", -1
-                                    )
+                                    self._bitmap.bitMap[
+                                        spread_axis_min, i, routing_layer
+                                    ].update("blk", -1)
+                                    self._bitmap.bitMap[
+                                        spread_axis_max, i, routing_layer
+                                    ].update("blk", -1)
 
                             for i, port in enumerate(order_ports):
                                 Port = self._cirdb._dbPorts.get(port[0], None)
@@ -321,7 +436,9 @@ class DrcManager(object):
                                             np.array([spread_points[i], origin_sbend])
                                         ).astype(np.int32)
                                     for _ in range(self.port_length):
-                                        self._bitmap.bitMap[loc[0]][loc[1]].update(
+                                        self._bitmap.bitMap[
+                                            loc[0], loc[1], routing_layer
+                                        ].update(
                                             "port", Port.netName
                                         )
                                         Port.port_grids.append((loc[0], loc[1]))

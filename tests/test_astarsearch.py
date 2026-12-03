@@ -44,6 +44,25 @@ class AStarSearchTests(unittest.TestCase):
         self.assertFalse(search.check_connection((3, 4, 0, 0), (3, 4, 180, 1)))
         self.assertFalse(search.check_connection((3, 4, 0, 0), (3, 4, 90, 0)))
 
+    def test_find_access_points_uses_each_port_routing_layer(self):
+        search = AstarSearch.__new__(AstarSearch)
+        search._config = SimpleNamespace(dr=SimpleNamespace(group=False))
+        search._net = SimpleNamespace(
+            NetPort1=SimpleNamespace(
+                port_grids=[(1, 1)], orientation=0, routing_layer=1
+            ),
+            NetPort2=SimpleNamespace(
+                port_grids=[(6, 1)], orientation=180, routing_layer=2
+            ),
+        )
+        search.crossing_budget = 0
+        search.costH = lambda start, goal: 0
+
+        search.findAcsPts()
+
+        self.assertEqual(search.startNode[0].layer, 1)
+        self.assertEqual(search.endNode.layer, 2)
+
     def test_find_neighbors_adds_in_bounds_transition_to_other_layer(self):
         search = make_search()
         current = GridAstarNode(pos=(5, 5, 0, 0), neighbors={})

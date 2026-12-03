@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from src.router3d.drc.drcmanager import DrcManager
 
 
-def make_manager(blockages=None):
+def make_manager(blockages=None, layers=None):
     die_area = ((0, 0), (20, 10))
     cirdb = SimpleNamespace(
         schematic=SimpleNamespace(
@@ -14,9 +14,10 @@ def make_manager(blockages=None):
         initBlk=blockages or {},
         dbNets={},
     )
-    config = SimpleNamespace(
-        dr=SimpleNamespace(grid_resolution=2, bend_radius=5)
-    )
+    dr_config = SimpleNamespace(grid_resolution=2, bend_radius=5)
+    if layers is not None:
+        dr_config.layers = layers
+    config = SimpleNamespace(dr=dr_config)
     return DrcManager(cirdb, config)
 
 
@@ -50,12 +51,18 @@ class TestDrcManager(unittest.TestCase):
         self.assertEqual(manager.bitMap[1, 1].blkID, "block-1")
 
     def test_initPorts_spreads_a_single_connected_port(self):
-        manager = make_manager()
+        manager = make_manager(
+            layers={
+                0: {"gds_layer": [1, 0]},
+                1: {"gds_layer": [2, 0]},
+            }
+        )
         manager.port_length = 3
         port = SimpleNamespace(
             netName="net-1",
             orientation=0,
             center=(4, 4),
+            pin_layer=[2, 0],
             port_grids=[],
         )
         net = SimpleNamespace(
@@ -83,12 +90,84 @@ class TestDrcManager(unittest.TestCase):
 
         self.assertEqual(port.port_grids, [(2, 2), (3, 2), (4, 2)])
         self.assertTrue(net.reverse)
-        self.assertEqual(net.groups, ["instance_0"])
+        self.assertEqual(net.groups, ["instance_0_layer1"])
         self.assertEqual(
-            manager._cirdb._group_Nets["instance_0"]["nets"], {"net-1": None}
+            manager._cirdb._group_Nets["instance_0_layer1"]["nets"], {"net-1": None}
         )
         for grid in port.port_grids:
-            self.assertEqual(manager.bitMap[grid].type, "port")
+            self.assertEqual(manager.bitMap[grid[0], grid[1], 1].type, "port")
+            self.assertEqual(manager.bitMap[grid[0], grid[1], 0].type, "empty")
+        self.assertEqual(port.routing_layer, 1)
+
+    def test_bitmap_allocates_for_every_configured_routing_layer(self):
+        manager = make_manager(
+            layers={
+                0: {"gds_layer": [1, 0]},
+                1: {"gds_layer": [2, 0]},
+                2: {"gds_layer": [4, 0]},
+            }
+        )
+
+        self.assertEqual(manager.bitMap.shape[2], 3)
+
+    def test_spread_ports_separates_ports_from_different_routing_layers(self):
+        manager = make_manager(
+            layers={
+                0: {"gds_layer": [1, 0]},
+                1: {"gds_layer": [2, 0]},
+            }
+        )
+        manager.port_length = 2
+        ports = [
+            SimpleNamespace(
+                netName="net-0",
+                orientation=0,
+                center=(4, 4),
+                pin_layer=[1, 0],
+                port_grids=[],
+            ),
+            SimpleNamespace(
+                netName="net-1",
+                orientation=0,
+                center=(8, 4),
+                pin_layer=[2, 0],
+                port_grids=[],
+            ),
+        ]
+        nets = {}
+        instances = {}
+        for index, port in enumerate(ports):
+            other_name = f"other-{index}"
+            nets[port.netName] = SimpleNamespace(
+                NetPort1=port,
+                NetPort2=SimpleNamespace(
+                    instanceName=other_name, orientation=0
+                ),
+                groups=[],
+                reverse=False,
+            )
+            instances[other_name] = SimpleNamespace(port_0=[object()])
+        manager._cirdb.dbNets = nets
+        manager._cirdb._inst_blks = instances
+        manager._cirdb._group_Nets = {}
+
+        manager.spread_ports("instance", ports, ori=0)
+
+        self.assertEqual(ports[0].routing_layer, 0)
+        self.assertEqual(ports[1].routing_layer, 1)
+        self.assertEqual(ports[0].port_grids, [(2, 2), (3, 2)])
+        self.assertEqual(ports[1].port_grids, [(4, 2), (5, 2)])
+        self.assertIn("instance_0", manager._cirdb._group_Nets)
+        self.assertIn("instance_0_layer1", manager._cirdb._group_Nets)
+        self.assertEqual(manager.bitMap[2, 2, 0].type, "port")
+        self.assertEqual(manager.bitMap[4, 2, 1].type, "port")
+
+    def test_spread_ports_rejects_an_unmapped_pin_layer(self):
+        manager = make_manager()
+        port = SimpleNamespace(pin_layer=[3, 0])
+
+        with self.assertRaisesRegex(ValueError, "unconfigured GDS layer"):
+            manager.spread_ports("instance", [port])
 
     def test_spread_ports_accepts_an_empty_port_list(self):
         manager = make_manager()
@@ -175,27 +254,27 @@ class TestDrcManager(unittest.TestCase):
 
     def test_drc_checks_blockages_on_the_current_layer(self):
         manager = make_manager()
-        manager.bitMap[2, 1, 1].update("blk", "upper-tier-block")
+        manager.bitMap[2, 1, 1].update("blk", "upper-layer-block")
         step = (1, 0, 0, "straight_0")
 
-        lower_tier_node = SimpleNamespace(
+        lower_layer_node = SimpleNamespace(
             pos=(1, 1, 0, 0), _crossing_budget=0, straightCount=0
         )
-        upper_tier_node = SimpleNamespace(
+        upper_layer_node = SimpleNamespace(
             pos=(1, 1, 0, 1), _crossing_budget=0, straightCount=0
         )
 
         self.assertEqual(
             manager.bViolateDRC(
-                lower_tier_node, step, True, "net-1", False
+                lower_layer_node, step, True, "net-1", False
             ),
             (False, None),
         )
         self.assertEqual(
             manager.bViolateDRC(
-                upper_tier_node, step, True, "net-1", False
+                upper_layer_node, step, True, "net-1", False
             ),
-            (True, None, "blk", {"upper-tier-block"}),
+            (True, None, "blk", {"upper-layer-block"}),
         )
 
     def test_checkSpacing_counts_obstacles_for_axis_families(self):
