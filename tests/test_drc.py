@@ -29,6 +29,7 @@ class TestDrcManager(unittest.TestCase):
         self.assertEqual(manager.port_length, 8)
         self.assertEqual(manager.bitMap_width, 10)
         self.assertEqual(manager.bitMap_height, 5)
+        self.assertIs(manager.bitMap, manager._bitmap)
 
     def test_initDRC_marks_database_blockages(self):
         blockage = SimpleNamespace(bbox=(4, 4, 6, 6), instanceName="block-1")
@@ -39,6 +40,82 @@ class TestDrcManager(unittest.TestCase):
         self.assertEqual(manager.bitMap[1, 1].type, "blk")
         self.assertEqual(manager.bitMap[1, 1].blkID, "block-1")
         self.assertEqual(manager.bitMap[0, 0].type, "empty")
+
+    def test_initBitmap_marks_database_blockages(self):
+        blockage = SimpleNamespace(bbox=(4, 4, 6, 6), instanceName="block-1")
+        manager = make_manager({"block-1": blockage})
+
+        manager.initBitmap()
+
+        self.assertEqual(manager.bitMap[1, 1].blkID, "block-1")
+
+    def test_initPorts_spreads_a_single_connected_port(self):
+        manager = make_manager()
+        manager.port_length = 3
+        port = SimpleNamespace(
+            netName="net-1",
+            orientation=0,
+            center=(4, 4),
+            port_grids=[],
+        )
+        net = SimpleNamespace(
+            NetPort1=port,
+            NetPort2=SimpleNamespace(instanceName="other", orientation=0),
+            groups=[],
+            reverse=False,
+        )
+
+        class Instance:
+            port_0 = [object()]
+
+            def get_ports_list(self, orientation):
+                return [port] if orientation == 0 else []
+
+        manager._cirdb.initBlk = {"instance": object()}
+        manager._cirdb._inst_blks = {
+            "instance": Instance(),
+            "other": SimpleNamespace(port_0=[object()]),
+        }
+        manager._cirdb._group_Nets = {}
+        manager._cirdb.dbNets = {"net-1": net}
+
+        manager.initPorts()
+
+        self.assertEqual(port.port_grids, [(2, 2), (3, 2), (4, 2)])
+        self.assertTrue(net.reverse)
+        self.assertEqual(net.groups, ["instance_0"])
+        self.assertEqual(
+            manager._cirdb._group_Nets["instance_0"]["nets"], {"net-1": None}
+        )
+        for grid in port.port_grids:
+            self.assertEqual(manager.bitMap[grid].type, "port")
+
+    def test_spread_ports_accepts_an_empty_port_list(self):
+        manager = make_manager()
+
+        manager.spread_ports("instance", [])
+
+        self.assertEqual(manager.bitMap[1, 1].type, "empty")
+
+    def test_updateBitmap_marks_each_waveguide_category(self):
+        manager = make_manager()
+        net = SimpleNamespace(rwguide=set())
+        manager._cirdb.dbNets = {"net-1": net}
+        rectangles = (
+            [(1, 1)],
+            [(2, 1)],
+            [(3, 1)],
+            [(4, 1)],
+            [(5, 1)],
+        )
+
+        manager.updateBitmap(rectangles, "net-1")
+
+        self.assertEqual(
+            [manager.bitMap[x, 1].type for x in range(1, 6)],
+            [1, 90, 180, 45, 135],
+        )
+        self.assertEqual(net.rwguide, {(x, 1) for x in range(1, 6)})
 
     def test_crossing_check_converts_grid_length_to_physical_length(self):
         manager = make_manager()
@@ -57,6 +134,44 @@ class TestDrcManager(unittest.TestCase):
         result = manager.crossing_check(host_net, slave_net, 3, manhattan=False)
         self.assertIs(result[0], slave_net)
         self.assertAlmostEqual(result[1], 6 * math.sqrt(2))
+
+    def test_bViolateDRC_allows_empty_steps_and_rejects_blockages(self):
+        manager = make_manager()
+        step = (1, 0, 0, "straight_0")
+        node = SimpleNamespace(
+            pos=(1, 1, 0, 0), _crossing_budget=0, straightCount=0
+        )
+
+        self.assertEqual(
+            manager.bViolateDRC(node, step, True, "net-1", False),
+            (False, None),
+        )
+
+        manager.bitMap[2, 1].update("blk", "block-1")
+
+        self.assertEqual(
+            manager.bViolateDRC(node, step, True, "net-1", False),
+            (True, None, "blk", {"block-1"}),
+        )
+
+    def test_bViolateDRC_orig_checks_the_next_bitmap_cell(self):
+        manager = make_manager()
+        step = (1, 0, 0, "straight_0")
+        node = SimpleNamespace(
+            pos=(1, 1, 0), _crossing_budget=0, straightCount=0
+        )
+
+        self.assertEqual(
+            manager.bViolateDRC_orig(node, step, True, "net-1", False),
+            (False, None),
+        )
+
+        manager.bitMap[2, 1].update("blk", "block-1")
+
+        self.assertEqual(
+            manager.bViolateDRC_orig(node, step, True, "net-1", False),
+            (True, None, "blk", {"block-1"}),
+        )
 
     def test_drc_checks_blockages_on_the_current_layer(self):
         manager = make_manager()
@@ -81,6 +196,99 @@ class TestDrcManager(unittest.TestCase):
                 upper_tier_node, step, True, "net-1", False
             ),
             (True, None, "blk", {"upper-tier-block"}),
+        )
+
+    def test_checkSpacing_counts_obstacles_for_axis_families(self):
+        cases = (
+            (0, (5, 3)),
+            (90, (6, 2)),
+            (45, (6, 1)),
+            (135, (6, 3)),
+        )
+
+        for orientation, occupied_grid in cases:
+            with self.subTest(orientation=orientation):
+                manager = make_manager()
+                manager.bitMap[occupied_grid].update("blk", "block-1")
+                neighbor = SimpleNamespace(pos=(5, 2, orientation))
+
+                self.assertEqual(manager.checkSpacing(neighbor, 1), 1)
+
+    def test_checkSpacing_ignores_waveguides_in_the_same_group(self):
+        manager = make_manager()
+        manager.bitMap[5, 3].update("waveguide", "net-1", 90)
+        neighbor = SimpleNamespace(pos=(5, 2, 0))
+
+        self.assertEqual(manager.checkSpacing(neighbor, 1, {"net-1": None}), 0)
+        self.assertEqual(manager.checkSpacing(neighbor, 1), 1)
+
+    def test_checkBitmap_reports_empty_and_occupied_neighborhoods(self):
+        manager = make_manager()
+
+        self.assertEqual(manager.checkBitmap((5, 2)), [False])
+
+        occupied = manager.bitMap[6, 2]
+        occupied.update("blk", "block-1")
+        result = manager.checkBitmap((5, 2))
+
+        self.assertTrue(result[0])
+        self.assertIs(result[1], occupied)
+
+    def test_checkBitmap_ori_checks_all_supported_orientations(self):
+        for orientation in (0, 45, 90, 135, 180, 225, 270, 315):
+            with self.subTest(orientation=orientation):
+                manager = make_manager()
+                manager.bitMap[5, 2].update("blk", "block-1")
+
+                result = manager.checkBitmap_ori((5, 2, orientation))
+
+                self.assertTrue(result[0])
+                self.assertEqual(tuple(result[1:]), ("blk", "block-1"))
+
+    def test_checkSingleNode_reports_occupancy_and_layer(self):
+        manager = make_manager()
+
+        self.assertEqual(manager.checkSingleNode((1, 1)), (False, "empty", None))
+
+        manager.bitMap[1, 1, 0].update("waveguide", "net-1", 90)
+        manager.bitMap[1, 1, 1].update("blk", "upper-block")
+        manager.bitMap[2, 1, 1].update("port", "net-2")
+
+        self.assertEqual(
+            manager.checkSingleNode((1, 1, 0, 0)),
+            (True, 90, "net-1"),
+        )
+        self.assertEqual(
+            manager.checkSingleNode((1, 1, 0, 1)),
+            (True, "blk", "upper-block"),
+        )
+        self.assertEqual(
+            manager.checkSingleNode((2, 1, 0, 1)),
+            (True, "port", "net-2"),
+        )
+
+    def test_componentDRC_ignores_its_own_blockage_and_port(self):
+        rectangles = ([(2, 2)], [], [], [], [])
+
+        blockage_manager = make_manager()
+        blockage_manager.bitMap[2, 2].update("blk", "instance-1")
+        self.assertFalse(
+            blockage_manager.componentDRC(rectangles, "instance-1", "net-1")
+        )
+
+        port_manager = make_manager()
+        port_manager.bitMap[2, 2].update("port", "net-1")
+        self.assertFalse(port_manager.componentDRC(rectangles, "instance-1", "net-1"))
+        self.assertTrue(port_manager.componentDRC(rectangles, "instance-1", "other-net"))
+
+    def test_componentDRC_reports_foreign_blockage(self):
+        manager = make_manager()
+        manager.bitMap[2, 2].update("blk", "other-instance")
+
+        self.assertTrue(
+            manager.componentDRC(
+                ([(2, 2)], [], [], [], []), "instance-1", "net-1"
+            )
         )
 
 

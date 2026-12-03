@@ -126,10 +126,10 @@ class DrcManager(object):
 
                     step = orientations[Port.orientation]
                     loc = (np.array(ports[0].center) / self.resolution).astype(np.int32)
-                    while self._bitmap.bitMap[loc[0]][loc[1]].type == "blk":
+                    while self._bitmap.bitMap[loc[0],loc[1]].type == "blk":
                         loc += step
                     for _ in range(self.port_length):
-                        self._bitmap.bitMap[loc[0]][loc[1]].update("port", Port.netName)
+                        self._bitmap.bitMap[loc[0],loc[1]].update("port", Port.netName)
                         Port.port_grids.append((loc[0], loc[1]))
                         loc += step
             case _:
@@ -158,7 +158,7 @@ class DrcManager(object):
                         (np.array(order_ports[0][1]) + np.array(order_ports[-1][1]))
                         / (2 * self.resolution)
                     ).astype(np.int32)
-                    while self._bitmap.bitMap[mean_loc[0]][mean_loc[1]].type == "blk":
+                    while self._bitmap.bitMap[mean_loc[0],mean_loc[1]].type == "blk":
                         mean_loc += step
                     if CR < 100000:
                         if self.resolution == 1:  # exist some problems
@@ -186,7 +186,7 @@ class DrcManager(object):
                                                 )
                                             ).astype(np.int32)
                                         for _ in range(self.port_length):
-                                            self._bitmap.bitMap[loc[0]][loc[1]].update(
+                                            self._bitmap.bitMap[loc[0], loc[1]].update(
                                                 "port", Port.netName
                                             )
                                             Port.port_grids.append((loc[0], loc[1]))
@@ -211,7 +211,7 @@ class DrcManager(object):
                                     if net.NetPort1 == Port:
                                         self._cirdb.dbNets[Port.netName].reverse = True
                                     for _ in range(port_len):
-                                        self._bitmap.bitMap[loc[0]][loc[1]].update(
+                                        self._bitmap.bitMap[loc[0], loc[1]].update(
                                             "port", Port.netName
                                         )
                                         Port.port_grids.append((loc[0], loc[1]))
