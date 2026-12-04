@@ -961,6 +961,7 @@ class AstarSearch:
         if (
             self._net.distance["Euler"] < 10
             and abs(self.startNode[0].pos[2] - self.endNode.pos[2]) == 180
+            and self.startNode[0].route_layer == self.endNode.route_layer
         ):
             access_waveguide = gf.Component()
             waveguide_length = route_bundle_sbend(

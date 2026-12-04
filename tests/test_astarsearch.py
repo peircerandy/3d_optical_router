@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import unittest
 from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 src_path = str(Path(__file__).resolve().parents[1] / "src")
 if src_path not in sys.path:
@@ -28,6 +29,42 @@ def make_search():
 
 
 class AStarSearchTests(unittest.TestCase):
+    def test_route_initializes_nodes_before_short_route_optimization(self):
+        search = AstarSearch.__new__(AstarSearch)
+        search._net = SimpleNamespace(
+            distance={"Euler": 1},
+            NetPort1=SimpleNamespace(
+                port_grids=[(1, 1)],
+                orientation=0,
+                routing_layer=0,
+                gf_port=object(),
+            ),
+            NetPort2=SimpleNamespace(
+                port_grids=[(2, 1)],
+                orientation=180,
+                routing_layer=0,
+                gf_port=object(),
+            ),
+            crossing_budget=0,
+            wirelength=0,
+            wg_component=[],
+        )
+        search._config = SimpleNamespace(dr=SimpleNamespace(group=False))
+        search._cirdb = SimpleNamespace(layout=SimpleNamespace(add_ref=Mock()))
+        search.costH = lambda start, goal: 0
+
+        with (
+            patch("router3d.routing.astarsearch.gf.Component") as component,
+            patch(
+                "router3d.routing.astarsearch.route_bundle_sbend", return_value=1
+            ) as route_bundle,
+        ):
+            component.return_value = object()
+
+            self.assertTrue(search.route())
+
+        route_bundle.assert_called_once()
+
     def test_grid_node_preserves_layer_and_supports_legacy_2d_position(self):
         node_3d = GridAstarNode(pos=(2, 5, 90, 1))
         node_2d = GridAstarNode(pos=(2, 5, 90))

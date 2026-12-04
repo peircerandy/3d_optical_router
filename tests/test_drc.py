@@ -194,7 +194,24 @@ class TestDrcManager(unittest.TestCase):
             [manager.bitMap[x, 1].type for x in range(1, 6)],
             [1, 90, 180, 45, 135],
         )
-        self.assertEqual(net.rwguide, {(x, 1) for x in range(1, 6)})
+        self.assertEqual(net.rwguide, {(x, 1, 0) for x in range(1, 6)})
+
+    def test_updateBitmap_records_waveguides_on_the_requested_layer(self):
+        manager = make_manager(
+            layers={
+                0: {"gds_layer": [1, 0]},
+                1: {"gds_layer": [2, 0]},
+            }
+        )
+        net = SimpleNamespace(rwguide=set())
+        manager._cirdb.dbNets = {"net-1": net}
+        rectangles = ([(3, 2)], [], [], [], [])
+
+        manager.updateBitmap(rectangles, "net-1", routing_layer=1)
+
+        self.assertEqual(manager.bitMap[3, 2, 0].type, "empty")
+        self.assertEqual(manager.bitMap[3, 2, 1].type, 1)
+        self.assertEqual(net.rwguide, {(3, 2, 1)})
 
     def test_crossing_check_converts_grid_length_to_physical_length(self):
         manager = make_manager()

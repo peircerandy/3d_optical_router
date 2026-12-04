@@ -351,8 +351,8 @@ class DrGridRoute(object):
         bitmap = self._drcmgr.bitMap.bitMap
         for netID in cur_net_crossing:
             net = self._cirdb.dbNets[netID]
-            for x, y in net.rwguide:
-                bitmap[x][y].delete(netID)
+            for x, y, layer in net.rwguide:
+                bitmap[x, y, layer].delete(netID)
             net.clearNet(self._cirdb)
         if self._config.show_temp:
             self.show_templayout()
@@ -369,7 +369,10 @@ class DrGridRoute(object):
                 self._cirdb.tempLayout.add_ref(comp)
             self._cirdb.tempLayout.show()
         self.updateHistoryMap(cur_net.origin_path, cur_net)
-        self._drcmgr.updateBitmap(cur_net.rect_route, cur_net.netName)
+        routing_layer = cur_net.origin_path[0][3] if cur_net.origin_path else 0
+        self._drcmgr.updateBitmap(
+            cur_net.rect_route, cur_net.netName, routing_layer=routing_layer
+        )
         curnet_name = cur_net.netName
         for netID in cur_net.crossing_nets:
             net = self._cirdb.dbNets[netID]
@@ -383,8 +386,8 @@ class DrGridRoute(object):
             bitmap = self._drcmgr.bitMap.bitMap
             for netID in self.global_failedNet:
                 net = self._cirdb.dbNets[netID]
-                for x, y in net.rwguide:
-                    bitmap[x][y].delete(netID)
+                for x, y, layer in net.rwguide:
+                    bitmap[x, y, layer].delete(netID)
                 net.clearNet(self._cirdb)
 
                 if self._ripup_times == -1:

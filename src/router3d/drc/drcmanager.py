@@ -449,28 +449,16 @@ class DrcManager(object):
 
                 spread(ori)
 
-    def updateBitmap(self, rectangles, netID):
-        (curve_rects, straight_90, straight_0, straight_45, straight_135) = rectangles
-        for rect in curve_rects:
-            x, y = int(rect[0]), int(rect[1])
-            self._cirdb.dbNets[netID].rwguide.add((x, y))
-            self._bitmap.bitMap[x][y].update("waveguide", id=netID, wgtype=1)  # bend
-        for rect in straight_90:
-            x, y = int(rect[0]), int(rect[1])
-            self._cirdb.dbNets[netID].rwguide.add((x, y))
-            self._bitmap.bitMap[x][y].update("waveguide", id=netID, wgtype=90)
-        for rect in straight_0:
-            x, y = int(rect[0]), int(rect[1])
-            self._cirdb.dbNets[netID].rwguide.add((x, y))
-            self._bitmap.bitMap[x][y].update("waveguide", id=netID, wgtype=180)
-        for rect in straight_45:
-            x, y = int(rect[0]), int(rect[1])
-            self._cirdb.dbNets[netID].rwguide.add((x, y))
-            self._bitmap.bitMap[x][y].update("waveguide", id=netID, wgtype=45)
-        for rect in straight_135:
-            x, y = int(rect[0]), int(rect[1])
-            self._cirdb.dbNets[netID].rwguide.add((x, y))
-            self._bitmap.bitMap[x][y].update("waveguide", id=netID, wgtype=135)
+    def updateBitmap(self, rectangles, netID, routing_layer=0):
+        waveguide_types = (1, 90, 180, 45, 135)
+        net = self._cirdb.dbNets[netID]
+        for rects, wgtype in zip(rectangles, waveguide_types):
+            for rect in rects:
+                x, y = int(rect[0]), int(rect[1])
+                net.rwguide.add((x, y, routing_layer))
+                self._bitmap.bitMap[x, y, routing_layer].update(
+                    "waveguide", id=netID, wgtype=wgtype
+                )
 
     """To do:
     DRC check based on the crossing size
