@@ -793,7 +793,7 @@ class AstarSearch:
         layer_wirelengths = {}
         layer_bendings = {}
         all_segments = []
-        rect_union = (set(), set(), set(), set(), set())
+        layer_rects = {}
 
         res = self._drcmgr.resolution
         for idx, (layer, sub_nodes) in enumerate(subpaths):
@@ -806,26 +806,52 @@ class AstarSearch:
             # Parametric S-bend clearance from layer bend radius & grid quantization (no new config key)
             sbend_runway = max(2.0 * layer_radius, 2.5 * math.sqrt(layer_radius * res))
 
-            # Leave a clean S-bend runway at the outer start/end ports
-            if idx == 0 and len(sub_pts_arr) >= 2:
-                sp = np.array(self.start_port.gf_port.dcenter)
-                while len(sub_pts_arr) >= 2 and np.linalg.norm(sub_pts_arr[0] - sp) < sbend_runway:
-                    sub_pts_arr = sub_pts_arr[1:]
-            if idx == len(subpaths) - 1 and len(sub_pts_arr) >= 2:
-                ep = np.array(self.end_port.gf_port.dcenter)
-                while len(sub_pts_arr) >= 2 and np.linalg.norm(sub_pts_arr[-1] - ep) < sbend_runway:
-                    sub_pts_arr = sub_pts_arr[:-1]
+            # Snap outer subpath endpoints directly onto start_port / end_port (matching
+            # LiDAR's alignment() behavior) so the Euler bend flows straight into the port
+            # without needing a tight S-bend or loop.
+            aligned_pts = sub_pts_arr.copy()
+            if idx == 0 and len(aligned_pts) >= 2:
+                sp = self.start_port.gf_port.dcenter
+                s_ori = round(self.start_port.orientation) % 180
+                if s_ori == 0:
+                    aligned_pts[0][1] = sp[1]
+                    aligned_pts[1][1] = sp[1]
+                    aligned_pts[0][0] = sp[0]
+                else:
+                    aligned_pts[0][0] = sp[0]
+                    aligned_pts[1][0] = sp[0]
+                    aligned_pts[0][1] = sp[1]
+            if idx == len(subpaths) - 1 and len(aligned_pts) >= 2:
+                ep = self.end_port.gf_port.dcenter
+                e_ori = round(self.end_port.orientation) % 180
+                if e_ori == 0:
+                    aligned_pts[-1][1] = ep[1]
+                    aligned_pts[-2][1] = ep[1]
+                    aligned_pts[-1][0] = ep[0]
+                else:
+                    aligned_pts[-1][0] = ep[0]
+                    aligned_pts[-2][0] = ep[0]
+                    aligned_pts[-1][1] = ep[1]
 
             if len(sub_pts_arr) >= 2:
                 sub_route = None
                 try:
-                    P, segments, acc_bend = smooth(
-                        points=sub_pts_arr,
-                        radius=layer_radius - 1e-3,
-                        bend=gf.path.euler,
-                        use_eff=True,
-                        alignment=False,
-                    )
+                    try:
+                        P, segments, acc_bend = smooth(
+                            points=aligned_pts,
+                            radius=layer_radius - 1e-3,
+                            bend=gf.path.euler,
+                            use_eff=True,
+                            alignment=False,
+                        )
+                    except Exception:
+                        P, segments, acc_bend = smooth(
+                            points=sub_pts_arr,
+                            radius=layer_radius - 1e-3,
+                            bend=gf.path.euler,
+                            use_eff=True,
+                            alignment=False,
+                        )
                     sub_route = gf.path.extrude(P, width=layer_w, layer=gds_layer)
                     seg_len = P.length()
                     total_length += seg_len
@@ -848,7 +874,9 @@ class AstarSearch:
                     self._net.wg_component.append(sub_route)
                     try:
                         rect_r = self.fast_split_polygon_to_rectangles(sub_route, res)
-                        rect_union = self.sets_union(rect_union, rect_r)
+                        if layer not in layer_rects:
+                            layer_rects[layer] = (set(), set(), set(), set(), set())
+                        layer_rects[layer] = self.sets_union(layer_rects[layer], rect_r)
                     except Exception:
                         pass
 
@@ -863,7 +891,7 @@ class AstarSearch:
                 self._net.wg_component.append(coupler)
                 total_length += c_len
 
-                # Track via runway in net rectangle occupancy for NRR rip-up and DRC bitmap
+                # Mark 3D via keep-out runway on BOTH origin and destination tiers
                 via_pts = np.array([p1_um, p2_um])
                 try:
                     via_path = gf.Path(via_pts)
@@ -873,7 +901,10 @@ class AstarSearch:
                     t_w = float(t_cfg.get("taper_width", 2.0))
                     via_route = gf.path.extrude(via_path, width=t_w, layer=tuple(t_cfg.get("via_layer", [3, 0])))
                     via_rects = self.fast_split_polygon_to_rectangles(via_route, res)
-                    rect_union = self.sets_union(rect_union, via_rects)
+                    for via_z in (from_l, to_l):
+                        if via_z not in layer_rects:
+                            layer_rects[via_z] = (set(), set(), set(), set(), set())
+                        layer_rects[via_z] = self.sets_union(layer_rects[via_z], via_rects)
                 except Exception:
                     pass
 
@@ -885,7 +916,7 @@ class AstarSearch:
         self._net.origin_path = origin_path
         self._net.crossing_nets = self._crossing_nets
         self._net.crossing_num = len(self._crossing_nets)
-        self._net.rect_route = rect_union
+        self._net.rect_route = layer_rects if layer_rects else (set(), set(), set(), set(), set())
         self._net.routed_path = [
             [all_segments, self.start_port.gf_port, self.end_port.gf_port]
         ]
@@ -1109,11 +1140,32 @@ class AstarSearch:
                     alpha_cur = self.propagation_losses.get(
                         neighbor.layer, self.propagation_losses[0]
                     )
-                    h_weight = float(self._config.dr.get("heuristic_weight", 1.1))
-                    if neighbor.layer == end_layer:
-                        costH_val = h_weight * alpha_cur * dist_um
+                    bend_cur = self.bend_losses.get(
+                        neighbor.layer, self.bend_losses[0]
+                    )
+                    # Bend-aware lower bound: prevents A* from overshooting hundreds
+                    # of microns on low-loss SiN before accepting a required turn.
+                    ex, ey, end_ori = self.endNode.pos[:3]
+                    target_ori = (end_ori + 180) % 360
+                    ang_diff = abs(ori - target_ori)
+                    if ang_diff > 180:
+                        ang_diff = 360 - ang_diff
+                    if ang_diff > 0:
+                        bend_h = (ang_diff / 90.0) * bend_cur
+                    elif (target_ori in (0, 180) and y != ey) or (
+                        target_ori in (90, 270) and x != ex
+                    ):
+                        bend_h = bend_cur
                     else:
-                        costH_val = self.taper_loss + h_weight * alpha_cur * dist_um
+                        bend_h = 0.0
+
+                    h_weight = float(self._config.dr.get("heuristic_weight", 1.5))
+                    if neighbor.layer == end_layer:
+                        costH_val = h_weight * (alpha_cur * dist_um + bend_h)
+                    else:
+                        costH_val = self.taper_loss + h_weight * (
+                            alpha_cur * dist_um + bend_h
+                        )
                     costF += costG + costH_val
 
                     if self._bStrictDRC:
@@ -1230,7 +1282,7 @@ class AstarSearch:
             and currentNode.straightCount >= 2
             and orientation in {0, 90, 180, 270}
         ):
-            via_stride = max(1, self.taper_steps // 4)
+            via_stride = max(1, self.taper_steps // 2)
             parent_layer = (
                 currentNode.parent.layer if currentNode.parent is not None else layer
             )
@@ -1478,8 +1530,9 @@ class AstarSearch:
         return False
 
     def fast_split_polygon_to_rectangles(self, component: gf.Component, resolution=1):
-        """using the GDSFactory polygons"""
-        points = component.get_polygons_points()[1][0]
+        """using the GDSFactory polygons (generalized across arbitrary GDS layers)"""
+        polys_by_layer = component.get_polygons_points()
+        points = next(iter(polys_by_layer.values()))[0]
         # assert component.polygons is not None
         # points = component.polygons[0].points
         int_points = (points[0:] / resolution).astype(np.int32).tolist()

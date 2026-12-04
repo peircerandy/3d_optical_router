@@ -176,7 +176,7 @@ class Nets(BaseModel):
     rwguide: set = set()  # bitmap nodes' index
     routed_path: list = []
     origin_path: list = []
-    rect_route: list = []
+    rect_route: Any = []
 
     groups: list = []
     group_name: str = None

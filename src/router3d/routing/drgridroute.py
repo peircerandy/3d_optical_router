@@ -740,75 +740,89 @@ class DrGridRoute(object):
 
         if wg_subpaths and current_net.routed_path:
             _, start_port, end_port = current_net.routed_path[0]
-            try:
-                access_wg1 = gf.Component()
+            if (
+                np.linalg.norm(
+                    np.array(start_port.dcenter)
+                    - np.array(wg_subpaths[0].ports["o1"].dcenter)
+                )
+                >= 0.05
+            ):
                 try:
-                    rot1, len1 = self._generate_accessing_waveguide_ports(
-                        start_port, wg_subpaths[0].ports["o1"], access_wg1
+                    access_wg1 = gf.Component()
+                    try:
+                        rot1, len1 = self._generate_accessing_waveguide_ports(
+                            start_port, wg_subpaths[0].ports["o1"], access_wg1
+                        )
+                    except Exception:
+                        xs = gf.cross_section.strip(
+                            width=start_port.dwidth,
+                            layer=start_port.layer,
+                            radius=self._config.dr.bend_radius,
+                        )
+                        route1 = gf.routing.route_single(
+                            access_wg1,
+                            port1=start_port,
+                            port2=wg_subpaths[0].ports["o1"],
+                            cross_section=xs,
+                        )
+                        rot1, len1 = None, getattr(route1, "length", 0.0) * 1e-3
+                    ref1 = final_component << access_wg1
+                    if rot1 is not None:
+                        ref1.rotate(rot1[0], (rot1[1], rot1[2]))
+                    current_net.wirelength += len1
+                    start_l = getattr(current_net.NetPort1, "routing_layer", None) or 0
+                    current_net.layer_wirelengths[start_l] = (
+                        current_net.layer_wirelengths.get(start_l, 0.0) + len1
                     )
-                except Exception:
-                    xs = gf.cross_section.strip(
-                        width=start_port.dwidth,
-                        layer=start_port.layer,
-                        radius=self._config.dr.bend_radius,
+                except Exception as e:
+                    warn_msg = (
+                        f"[3D Router WARNING] Failed to connect start access waveguide "
+                        f"for net '{current_net.netName}': {e}"
                     )
-                    route1 = gf.routing.route_single(
-                        access_wg1,
-                        port1=start_port,
-                        port2=wg_subpaths[0].ports["o1"],
-                        cross_section=xs,
-                    )
-                    rot1, len1 = None, getattr(route1, "length", 0.0) * 1e-3
-                ref1 = final_component << access_wg1
-                if rot1 is not None:
-                    ref1.rotate(rot1[0], (rot1[1], rot1[2]))
-                current_net.wirelength += len1
-                start_l = getattr(current_net.NetPort1, "routing_layer", None) or 0
-                current_net.layer_wirelengths[start_l] = (
-                    current_net.layer_wirelengths.get(start_l, 0.0) + len1
-                )
-            except Exception as e:
-                warn_msg = (
-                    f"[3D Router WARNING] Failed to connect start access waveguide "
-                    f"for net '{current_net.netName}': {e}"
-                )
-                logger.warning(warn_msg)
-                print(warn_msg)
+                    logger.warning(warn_msg)
+                    print(warn_msg)
 
-            try:
-                access_wg2 = gf.Component()
+            if (
+                np.linalg.norm(
+                    np.array(end_port.dcenter)
+                    - np.array(wg_subpaths[-1].ports["o2"].dcenter)
+                )
+                >= 0.05
+            ):
                 try:
-                    rot2, len2 = self._generate_accessing_waveguide_ports(
-                        end_port, wg_subpaths[-1].ports["o2"], access_wg2
+                    access_wg2 = gf.Component()
+                    try:
+                        rot2, len2 = self._generate_accessing_waveguide_ports(
+                            end_port, wg_subpaths[-1].ports["o2"], access_wg2
+                        )
+                    except Exception:
+                        xs = gf.cross_section.strip(
+                            width=end_port.dwidth,
+                            layer=end_port.layer,
+                            radius=self._config.dr.bend_radius,
+                        )
+                        route2 = gf.routing.route_single(
+                            access_wg2,
+                            port1=end_port,
+                            port2=wg_subpaths[-1].ports["o2"],
+                            cross_section=xs,
+                        )
+                        rot2, len2 = None, getattr(route2, "length", 0.0) * 1e-3
+                    ref2 = final_component << access_wg2
+                    if rot2 is not None:
+                        ref2.rotate(rot2[0], (rot2[1], rot2[2]))
+                    current_net.wirelength += len2
+                    end_l = getattr(current_net.NetPort2, "routing_layer", None) or 0
+                    current_net.layer_wirelengths[end_l] = (
+                        current_net.layer_wirelengths.get(end_l, 0.0) + len2
                     )
-                except Exception:
-                    xs = gf.cross_section.strip(
-                        width=end_port.dwidth,
-                        layer=end_port.layer,
-                        radius=self._config.dr.bend_radius,
+                except Exception as e:
+                    warn_msg = (
+                        f"[3D Router WARNING] Failed to connect end access waveguide "
+                        f"for net '{current_net.netName}': {e}"
                     )
-                    route2 = gf.routing.route_single(
-                        access_wg2,
-                        port1=end_port,
-                        port2=wg_subpaths[-1].ports["o2"],
-                        cross_section=xs,
-                    )
-                    rot2, len2 = None, getattr(route2, "length", 0.0) * 1e-3
-                ref2 = final_component << access_wg2
-                if rot2 is not None:
-                    ref2.rotate(rot2[0], (rot2[1], rot2[2]))
-                current_net.wirelength += len2
-                end_l = getattr(current_net.NetPort2, "routing_layer", None) or 0
-                current_net.layer_wirelengths[end_l] = (
-                    current_net.layer_wirelengths.get(end_l, 0.0) + len2
-                )
-            except Exception as e:
-                warn_msg = (
-                    f"[3D Router WARNING] Failed to connect end access waveguide "
-                    f"for net '{current_net.netName}': {e}"
-                )
-                logger.warning(warn_msg)
-                print(warn_msg)
+                    logger.warning(warn_msg)
+                    print(warn_msg)
 
         current_net.wg_component.clear()
         current_net.wg_component.append(final_component)
