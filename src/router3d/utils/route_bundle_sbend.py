@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from typing import Any
 
 import gdsfactory as gf
@@ -35,8 +36,13 @@ def route_bundle_sbend(
         )
 
     for p1, p2 in zip(list(ports1), list(ports2)):
-        ysize = abs(p2.dcenter[1] - p1.dcenter[1])
-        xsize = abs(p2.dcenter[0] - p1.dcenter[0])
+        dx = p2.dcenter[0] - p1.dcenter[0]
+        dy = p2.dcenter[1] - p1.dcenter[1]
+        theta = math.radians(p1.orientation)
+        xsize = dx * math.cos(theta) + dy * math.sin(theta)
+        ysize = -dx * math.sin(theta) + dy * math.cos(theta)
+        if xsize <= 0:
+            raise ValueError(f"Non-positive sbend longitudinal span: xsize={xsize:.3f}")
         bend = gf.get_component(bend_s, size=(xsize, ysize), **kwargs)
         sbend = component << bend
         sbend.connect("o1", p1)

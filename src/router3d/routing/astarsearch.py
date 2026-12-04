@@ -711,18 +711,25 @@ class AstarSearch:
         tip_to = float(trans_cfg.get("tip_width_to", 0.15))
         via_w = float(trans_cfg.get("taper_width", 2.0))
         via_layer = tuple(trans_cfg.get("via_layer", [3, 0]))
+        overlap = float(trans_cfg.get("overlap", min(0.1, 0.25 * min(w_from, w_to))))
 
-        # From-layer core tapers down: w_from -> tip_from
+        # From-layer core: straight overlap stub [-overlap, 0] at full width w_from,
+        # then linear taper [0, length] down to tip_from
         from_poly = [
+            (-overlap, -w_from / 2),
             (0.0, -w_from / 2),
             (length, -tip_from / 2),
             (length, tip_from / 2),
             (0.0, w_from / 2),
+            (-overlap, w_from / 2),
         ]
-        # To-layer core tapers up: tip_to -> w_to
+        # To-layer core: linear taper [0, length] from tip_to up to w_to,
+        # then straight overlap stub [length, length + overlap] at full width w_to
         to_poly = [
             (0.0, -tip_to / 2),
             (length, -w_to / 2),
+            (length + overlap, -w_to / 2),
+            (length + overlap, w_to / 2),
             (length, w_to / 2),
             (0.0, tip_to / 2),
         ]
@@ -747,6 +754,20 @@ class AstarSearch:
         c.add_polygon(points=transform(from_poly), layer=gds_from)
         c.add_polygon(points=transform(to_poly), layer=gds_to)
         c.add_polygon(points=transform(via_poly), layer=via_layer)
+        c.add_port(
+            name="o1",
+            center=(x1, y1),
+            width=w_from,
+            orientation=(angle + 180.0) % 360.0,
+            layer=gds_from,
+        )
+        c.add_port(
+            name="o2",
+            center=(x2, y2),
+            width=w_to,
+            orientation=angle % 360.0,
+            layer=gds_to,
+        )
         return c, length
 
     def _hard_connection_3d(self, currentNode, path, origin_path, violatedNets, radius=5):
@@ -770,18 +791,31 @@ class AstarSearch:
         total_length = 0.0
         total_bending = 0.0
         all_segments = []
-        all_rect_routes = []
+        rect_union = (set(), set(), set(), set(), set())
 
         res = self._drcmgr.resolution
-        for layer, sub_nodes in subpaths:
+        for idx, (layer, sub_nodes) in enumerate(subpaths):
             sub_pts = self._process_bend(sub_nodes)
             sub_pts_arr = np.array(sub_pts)[:, 0:2] * res + res / 2
             layer_radius = self.bend_radii.get(layer, radius)
             layer_info = self.layers.get(layer, {})
             layer_w = float(layer_info.get("waveguide_width", 0.5))
             gds_layer = tuple(layer_info.get("gds_layer", [layer + 1, 0]))
+            # Parametric S-bend clearance from layer bend radius & grid quantization (no new config key)
+            sbend_runway = max(2.0 * layer_radius, 2.5 * math.sqrt(layer_radius * res))
+
+            # Leave a clean S-bend runway at the outer start/end ports
+            if idx == 0 and len(sub_pts_arr) >= 2:
+                sp = np.array(self.start_port.gf_port.dcenter)
+                while len(sub_pts_arr) >= 2 and np.linalg.norm(sub_pts_arr[0] - sp) < sbend_runway:
+                    sub_pts_arr = sub_pts_arr[1:]
+            if idx == len(subpaths) - 1 and len(sub_pts_arr) >= 2:
+                ep = np.array(self.end_port.gf_port.dcenter)
+                while len(sub_pts_arr) >= 2 and np.linalg.norm(sub_pts_arr[-1] - ep) < sbend_runway:
+                    sub_pts_arr = sub_pts_arr[:-1]
 
             if len(sub_pts_arr) >= 2:
+                sub_route = None
                 try:
                     P, segments, acc_bend = smooth(
                         points=sub_pts_arr,
@@ -791,48 +825,50 @@ class AstarSearch:
                         alignment=False,
                     )
                     sub_route = gf.path.extrude(P, width=layer_w, layer=gds_layer)
-                    self._net.wg_component.append(sub_route)
                     total_length += P.length()
                     total_bending += acc_bend
                     all_segments.extend(segments.tolist())
-                    rect_r = self.fast_split_polygon_to_rectangles(sub_route, res)
-                    all_rect_routes.append(rect_r)
+                except Exception:
+                    try:
+                        P = gf.Path(sub_pts_arr)
+                        sub_route = gf.path.extrude(P, width=layer_w, layer=gds_layer)
+                        total_length += P.length()
+                        all_segments.extend(sub_pts_arr.tolist())
+                    except Exception:
+                        sub_route = None
+
+                if sub_route is not None:
+                    self._net.wg_component.append(sub_route)
+                    try:
+                        rect_r = self.fast_split_polygon_to_rectangles(sub_route, res)
+                        rect_union = self.sets_union(rect_union, rect_r)
+                    except Exception:
+                        pass
+
+            # Append the transition coupler immediately after its originating subpath
+            if idx < len(transitions):
+                from_l, to_l, p1, p2 = transitions[idx]
+                p1_um = (p1[0] * res + res / 2, p1[1] * res + res / 2)
+                p2_um = (p2[0] * res + res / 2, p2[1] * res + res / 2)
+                coupler, c_len = self._create_adiabatic_coupler(
+                    p1_um, p2_um, from_layer=from_l, to_layer=to_l
+                )
+                self._net.wg_component.append(coupler)
+                total_length += c_len
+
+                # Track via runway in net rectangle occupancy for NRR rip-up and DRC bitmap
+                via_pts = np.array([p1_um, p2_um])
+                try:
+                    via_path = gf.Path(via_pts)
+                    trans_key = f"{from_l}-{to_l}"
+                    rev_key = f"{to_l}-{from_l}"
+                    t_cfg = self.transitions.get(trans_key, self.transitions.get(rev_key, {}))
+                    t_w = float(t_cfg.get("taper_width", 2.0))
+                    via_route = gf.path.extrude(via_path, width=t_w, layer=tuple(t_cfg.get("via_layer", [3, 0])))
+                    via_rects = self.fast_split_polygon_to_rectangles(via_route, res)
+                    rect_union = self.sets_union(rect_union, via_rects)
                 except Exception:
                     pass
-
-        # Union all subpath rectangles to record complete net occupancy
-        rect_union = None
-        for rect_r in all_rect_routes:
-            if rect_union is None:
-                rect_union = rect_r
-            else:
-                rect_union = self.sets_union(rect_union, rect_r)
-
-        for from_l, to_l, p1, p2 in transitions:
-            p1_um = (p1[0] * res + res / 2, p1[1] * res + res / 2)
-            p2_um = (p2[0] * res + res / 2, p2[1] * res + res / 2)
-            coupler, c_len = self._create_adiabatic_coupler(
-                p1_um, p2_um, from_layer=from_l, to_layer=to_l
-            )
-            self._net.wg_component.append(coupler)
-            total_length += c_len
-
-            # Track via runway in net rectangle occupancy for NRR rip-up and DRC bitmap
-            via_pts = np.array([p1_um, p2_um])
-            try:
-                via_path = gf.Path(via_pts)
-                trans_key = f"{from_l}-{to_l}"
-                rev_key = f"{to_l}-{from_l}"
-                t_cfg = self.transitions.get(trans_key, self.transitions.get(rev_key, {}))
-                t_w = float(t_cfg.get("taper_width", 2.0))
-                via_route = gf.path.extrude(via_path, width=t_w, layer=tuple(t_cfg.get("via_layer", [3, 0])))
-                via_rects = self.fast_split_polygon_to_rectangles(via_route, res)
-                if rect_union is None:
-                    rect_union = via_rects
-                else:
-                    rect_union = self.sets_union(rect_union, via_rects)
-            except Exception:
-                pass
 
         self._net.via_num = len(transitions)
         self._net.wirelength = total_length
@@ -840,10 +876,7 @@ class AstarSearch:
         self._net.origin_path = origin_path
         self._net.crossing_nets = self._crossing_nets
         self._net.crossing_num = len(self._crossing_nets)
-        if rect_union is not None:
-            self._net.rect_route = rect_union
-        elif all_rect_routes:
-            self._net.rect_route = all_rect_routes[0]
+        self._net.rect_route = rect_union
         self._net.routed_path = [
             [all_segments, self.start_port.gf_port, self.end_port.gf_port]
         ]
@@ -875,7 +908,7 @@ class AstarSearch:
         bend_circular = partial(gf.components.bend_circular, radius=radius)
         bend_euler = partial(gf.components.bend_euler, radius=radius)
         bend = bend_euler
-        for _ in range(self.radius):
+        for _ in range(int(self.radius)):
             try:
                 P, segments, accumulated_bend = smooth(
                     points=path[0:Plength],
@@ -979,7 +1012,12 @@ class AstarSearch:
             # self.nodepq.put(node)
             self.nodepq[node] = node.costF
 
-        while not self.nodepq.empty():  # Need to check the _param.maxExplore
+        explored = 0
+        max_explore = self._config.dr.get("max_explore", None)
+        while not self.nodepq.empty():  # Optional node cap (original LiDAR TODO: _param.maxExplore)
+            if max_explore is not None and explored >= int(max_explore):
+                break
+            explored += 1
             current_node, _ = self.nodepq.popitem()
             current_node.visited = True
 
@@ -1057,9 +1095,17 @@ class AstarSearch:
                                 costG += count * congestion_penalty
 
                 if self.bNeedUpdate(neighbor, costG):
-                    costF += costG + self.propagation_losses.get(neighbor.layer, self.propagation_losses[0]) * self.costH(
-                        neighbor.pos, self.endNode.pos
+                    dist_um = self.costH(neighbor.pos, self.endNode.pos)
+                    end_layer = self.endNode.layer
+                    alpha_cur = self.propagation_losses.get(
+                        neighbor.layer, self.propagation_losses[0]
                     )
+                    h_weight = float(self._config.dr.get("heuristic_weight", 1.1))
+                    if neighbor.layer == end_layer:
+                        costH_val = h_weight * alpha_cur * dist_um
+                    else:
+                        costH_val = self.taper_loss + h_weight * alpha_cur * dist_um
+                    costF += costG + costH_val
 
                     if self._bStrictDRC:
                         his = self._Dr.historyMap[x][y][self.his_index[ori]]
@@ -1146,47 +1192,63 @@ class AstarSearch:
                 currentNode.addNeighbors(tmp_neighbor, step[3])
 
         # Inter-tier vertical via candidate (3D transition)
-        if len(self.layers) > 1:
-            for target_layer in self.layers:
-                target_z = int(target_layer)
-                if target_z != layer:
-                    dx, dy = 0, 0
-                    if orientation == 0:
-                        dx = self.taper_steps
-                    elif orientation == 90:
-                        dy = self.taper_steps
-                    elif orientation == 180:
-                        dx = -self.taper_steps
-                    elif orientation == 270:
-                        dy = -self.taper_steps
-                    elif orientation == 45:
-                        dx = dy = max(1, round(self.taper_steps / 1.414))
-                    elif orientation == 135:
-                        dx = -max(1, round(self.taper_steps / 1.414))
-                        dy = max(1, round(self.taper_steps / 1.414))
-                    elif orientation == 225:
-                        dx = dy = -max(1, round(self.taper_steps / 1.414))
-                    elif orientation == 315:
-                        dx = max(1, round(self.taper_steps / 1.414))
-                        dy = -max(1, round(self.taper_steps / 1.414))
+        # Restricted to cardinal orientations (0/90/180/270) for foundry lithography
+        # fidelity on sub-200 nm taper tips and clean port alignment.
+        if (
+            len(self.layers) > 1
+            and currentNode.straightCount >= 2
+            and orientation in {0, 90, 180, 270}
+        ):
+            via_stride = max(1, self.taper_steps // 4)
+            parent_layer = (
+                currentNode.parent.layer if currentNode.parent is not None else layer
+            )
+            on_via_grid = (currentX % via_stride == 0) or (currentY % via_stride == 0)
+            near_goal = (
+                abs(currentX - self.endNode.pos[0]) + abs(currentY - self.endNode.pos[1])
+                <= self.taper_steps * 3
+            )
+            if parent_layer == layer and (on_via_grid or near_goal):
+                for target_layer in self.layers:
+                    target_z = int(target_layer)
+                    if target_z != layer:
+                        dx, dy = 0, 0
+                        if orientation == 0:
+                            dx = self.taper_steps
+                        elif orientation == 90:
+                            dy = self.taper_steps
+                        elif orientation == 180:
+                            dx = -self.taper_steps
+                        elif orientation == 270:
+                            dy = -self.taper_steps
+                        elif orientation == 45:
+                            dx = dy = max(1, round(self.taper_steps / 1.414))
+                        elif orientation == 135:
+                            dx = -max(1, round(self.taper_steps / 1.414))
+                            dy = max(1, round(self.taper_steps / 1.414))
+                        elif orientation == 225:
+                            dx = dy = -max(1, round(self.taper_steps / 1.414))
+                        elif orientation == 315:
+                            dx = max(1, round(self.taper_steps / 1.414))
+                            dy = -max(1, round(self.taper_steps / 1.414))
 
-                    via_pos = (currentX + dx, currentY + dy, orientation, target_z)
-                    routing_bound = self.routing_bound
-                    if (
-                        via_pos[0] > routing_bound[0][0]
-                        and via_pos[0] < routing_bound[1][0]
-                        and via_pos[1] > routing_bound[0][1]
-                        and via_pos[1] < routing_bound[1][1]
-                    ):
-                        tmp_via = self.vAllNodesMap.get(via_pos, None)
-                        if tmp_via is None:
-                            tmp_via = self.vAllNodesMap[via_pos] = GridAstarNode(
-                                pos=via_pos,
-                                parent=None,
-                                neighbors={},
-                                crossing_budget=currentNode._crossing_budget,
-                            )
-                        currentNode.addNeighbors(tmp_via, "via_3d")
+                        via_pos = (currentX + dx, currentY + dy, orientation, target_z)
+                        routing_bound = self.routing_bound
+                        if (
+                            via_pos[0] > routing_bound[0][0]
+                            and via_pos[0] < routing_bound[1][0]
+                            and via_pos[1] > routing_bound[0][1]
+                            and via_pos[1] < routing_bound[1][1]
+                        ):
+                            tmp_via = self.vAllNodesMap.get(via_pos, None)
+                            if tmp_via is None:
+                                tmp_via = self.vAllNodesMap[via_pos] = GridAstarNode(
+                                    pos=via_pos,
+                                    parent=None,
+                                    neighbors={},
+                                    crossing_budget=currentNode._crossing_budget,
+                                )
+                            currentNode.addNeighbors(tmp_via, "via_3d")
 
     def scaledMDist(self, pos1, pos2):
         x = abs(pos1[0] - pos2[0]) * self.resolution
