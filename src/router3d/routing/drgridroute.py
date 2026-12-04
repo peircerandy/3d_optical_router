@@ -25,7 +25,11 @@ class DrGridRoute(object):
         self.orientations = {0: 0, 45: 1, 90: 2, 135: 3, 180: 4, 225: 5, 270: 6, 315: 7}
         self._ripup_times = 0  # config.dr.ripup_times
 
-        self.prop = self._config.dr.loss_propagation
+        layers_cfg = self._config.dr.get("layers", None)
+        if layers_cfg and 0 in layers_cfg:
+            self.prop = float(layers_cfg[0].get("loss_propagation", 1.5))
+        else:
+            self.prop = float(self._config.dr.get("loss_propagation", 1.5))
         self.cross = self._config.il_cross
 
     def solve(self) -> bool:
@@ -126,6 +130,8 @@ class DrGridRoute(object):
                         group = self._cirdb._group_Nets[groupID]
                         nets = group["nets"]
                         for i, netName in enumerate(nets.keys()):
+                            if netName not in self._cirdb._dbNets:
+                                continue
                             net = self._cirdb._dbNets[netName]
                             net.routing_order = i
                             local_PQ.put(net)
@@ -145,6 +151,9 @@ class DrGridRoute(object):
                                     groups=nets,
                                 )
                                 if not bSuccess:
+                                    logger.warning(
+                                        f"Net '{local_net.netName}' failed both strict and relaxed DRC routing; moving to abNets."
+                                    )
                                     self._cirdb.dbNets.pop(local_net.netName)
                                     self._cirdb.abNets[local_net.netName] = local_net
                 else:
@@ -154,6 +163,9 @@ class DrGridRoute(object):
                             cur_net, strictDRC=False
                         )  # routing with DRC relaxation
                         if not bSuccess:  # abnormal nets
+                            logger.warning(
+                                f"Net '{cur_net.netName}' failed both strict and relaxed DRC routing; moving to abNets."
+                            )
                             self._cirdb.dbNets.pop(cur_net.netName)
                             self._cirdb.abNets[cur_net.netName] = cur_net
             if iter == maxIteration - 1 and len(self.global_failedNet) != 0:
@@ -351,17 +363,55 @@ class DrGridRoute(object):
         bitmap = self._drcmgr.bitMap.bitMap
         for netID in cur_net_crossing:
             net = self._cirdb.dbNets[netID]
-            for x, y, layer in net.rwguide:
-                bitmap[x, y, layer].delete(netID)
+            for pt in net.rwguide:
+                layer = pt[2] if len(pt) == 3 else 0
+                bitmap[pt[0], pt[1], layer].delete(netID)
             net.clearNet(self._cirdb)
         if self._config.show_temp:
             self.show_templayout()
 
-    def eval_net(self, net):
-        insertoin_loss = (
-            self.prop * net.wirelength * 1e-4 + self.cross * net.crossing_num
+    def _compute_net_routing_loss(self, current_net):
+        """Computes physical routing insertion loss (dB) using per-layer propagation & bend losses."""
+        layers_cfg = self._config.dr.get("layers", None)
+        transitions_cfg = self._config.dr.get("transitions", {})
+        via_loss = float(transitions_cfg.get("0-1", {}).get("loss_taper", 0.08))
+
+        layer_wls = getattr(current_net, "layer_wirelengths", None) or {}
+        layer_bends = getattr(current_net, "layer_bendings", None) or {}
+
+        if layer_wls and layers_cfg:
+            prop_il = 0.0
+            for z, wl in layer_wls.items():
+                l_cfg = layers_cfg.get(z, layers_cfg.get(str(z), {}))
+                alpha_db_per_um = float(l_cfg.get("loss_propagation", self.prop)) * 1e-4
+                prop_il += wl * alpha_db_per_um
+        else:
+            prop_il = current_net.wirelength * (self.prop * 1e-4)
+
+        if layer_bends and layers_cfg:
+            bend_il = 0.0
+            for z, deg in layer_bends.items():
+                l_cfg = layers_cfg.get(z, layers_cfg.get(str(z), {}))
+                b_loss_90 = float(l_cfg.get("loss_bending", 0.03))
+                bend_il += (deg / 90.0) * b_loss_90
+        else:
+            default_b_90 = (
+                float(layers_cfg[0].get("loss_bending", 0.01))
+                if layers_cfg and 0 in layers_cfg
+                else 0.01
+            )
+            bend_il = (current_net.bending / 90.0) * default_b_90
+
+        via_count = getattr(current_net, "via_num", 0)
+        return (
+            prop_il
+            + bend_il
+            + current_net.crossing_num * self.cross
+            + via_count * via_loss
         )
-        return insertoin_loss
+
+    def eval_net(self, net):
+        return self._compute_net_routing_loss(net)
 
     def registar_net(self, cur_net):
         if self._config.show_temp:
@@ -369,10 +419,13 @@ class DrGridRoute(object):
                 self._cirdb.tempLayout.add_ref(comp)
             self._cirdb.tempLayout.show()
         self.updateHistoryMap(cur_net.origin_path, cur_net)
-        routing_layer = cur_net.origin_path[0][3] if cur_net.origin_path else 0
-        self._drcmgr.updateBitmap(
-            cur_net.rect_route, cur_net.netName, routing_layer=routing_layer
-        )
+        if cur_net.rect_route:
+            routing_layer = cur_net.origin_path[0][3] if cur_net.origin_path else 0
+            self._drcmgr.updateBitmap(
+                cur_net.rect_route,
+                cur_net.netName,
+                routing_layer=routing_layer,
+            )
         curnet_name = cur_net.netName
         for netID in cur_net.crossing_nets:
             net = self._cirdb.dbNets[netID]
@@ -386,8 +439,9 @@ class DrGridRoute(object):
             bitmap = self._drcmgr.bitMap.bitMap
             for netID in self.global_failedNet:
                 net = self._cirdb.dbNets[netID]
-                for x, y, layer in net.rwguide:
-                    bitmap[x, y, layer].delete(netID)
+                for pt in net.rwguide:
+                    layer = pt[2] if len(pt) == 3 else 0
+                    bitmap[pt[0], pt[1], layer].delete(netID)
                 net.clearNet(self._cirdb)
 
                 if self._ripup_times == -1:
@@ -411,6 +465,8 @@ class DrGridRoute(object):
 
         radius = self._config.dr.bend_radius
         for net_name, current_net in self._cirdb.dbNets.items():
+            if getattr(current_net, "via_num", 0) > 0 or not current_net.routed_path:
+                continue
             segments, start_port, end_port = current_net.routed_path[0]
             align = alignment(
                 segments, start_port, end_port, radius, bend=gf.path.euler
@@ -419,6 +475,11 @@ class DrGridRoute(object):
                 current_net.routed_path[0][0] = align
 
         for net_name, current_net in self._cirdb.dbNets.items():
+            if getattr(current_net, "via_num", 0) > 0:
+                self._finalize_3d_net(current_net)
+                continue
+            if not current_net.routed_path:
+                continue
             path_count = len(current_net.routed_path)
             crossing_number = path_count - 1
             current_net.crossing_num += crossing_number
@@ -613,10 +674,167 @@ class DrGridRoute(object):
                 ori_index = orientations[ori]
                 historyMap[x][y][ori_index] += historyCost
 
+    def _generate_accessing_waveguide_ports(self, port1, port2, access_waveguide):
+        """Connects an instance port (port1) to a routed waveguide port (port2) via s-bend."""
+        orient = round(port1.orientation)
+        match orient:
+            case 0 | 180 | 90 | 270:
+                waveguide_length = route_bundle_sbend(
+                    access_waveguide,
+                    [port1],
+                    [port2],
+                )
+                return None, waveguide_length
+            case 45 | 315:
+                x1, y1 = port1.dcenter
+                x2, y2 = port2.dcenter
+                dist = np.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2)
+                p1 = gf.Port(
+                    name="o1",
+                    orientation=0,
+                    center=(x1, y1),
+                    width=port1.dwidth,
+                    layer=port1.layer,
+                )
+                p2 = gf.Port(
+                    name="o2",
+                    orientation=180,
+                    center=(x1 + dist, y1),
+                    width=port1.dwidth,
+                    layer=port1.layer,
+                )
+                waveguide_length = route_bundle_sbend(access_waveguide, [p1], [p2])
+                rot = 45 if orient == 45 else -45
+                return (rot, x1, y1), waveguide_length
+            case 135 | 225:
+                x1, y1 = port1.dcenter
+                x2, y2 = port2.dcenter
+                dist = np.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2)
+                p1 = gf.Port(
+                    name="o1",
+                    orientation=180,
+                    center=(x1, y1),
+                    width=port1.dwidth,
+                    layer=port1.layer,
+                )
+                p2 = gf.Port(
+                    name="o2",
+                    orientation=0,
+                    center=(x1 - dist, y1),
+                    width=port1.dwidth,
+                    layer=port1.layer,
+                )
+                waveguide_length = route_bundle_sbend(access_waveguide, [p1], [p2])
+                rot = -45 if orient == 135 else 45
+                return (rot, x1, y1), waveguide_length
+            case _:
+                return None, 0.0
+
+    def _finalize_3d_net(self, current_net):
+        """Assembles pre-extruded multi-tier waveguides and adiabatic couplers into layout."""
+        final_component = gf.Component(name=f"{current_net.netName}_3d")
+        wg_subpaths = []
+        for comp in current_net.wg_component:
+            final_component.add_ref(comp)
+            if "o1" in comp.ports and "o2" in comp.ports:
+                wg_subpaths.append(comp)
+
+        if wg_subpaths and current_net.routed_path:
+            _, start_port, end_port = current_net.routed_path[0]
+            if (
+                np.linalg.norm(
+                    np.array(start_port.dcenter)
+                    - np.array(wg_subpaths[0].ports["o1"].dcenter)
+                )
+                >= 0.05
+            ):
+                try:
+                    access_wg1 = gf.Component()
+                    try:
+                        rot1, len1 = self._generate_accessing_waveguide_ports(
+                            start_port, wg_subpaths[0].ports["o1"], access_wg1
+                        )
+                    except Exception:
+                        xs = gf.cross_section.strip(
+                            width=start_port.dwidth,
+                            layer=start_port.layer,
+                            radius=self._config.dr.bend_radius,
+                        )
+                        route1 = gf.routing.route_single(
+                            access_wg1,
+                            port1=start_port,
+                            port2=wg_subpaths[0].ports["o1"],
+                            cross_section=xs,
+                        )
+                        rot1, len1 = None, getattr(route1, "length", 0.0) * 1e-3
+                    ref1 = final_component << access_wg1
+                    if rot1 is not None:
+                        ref1.rotate(rot1[0], (rot1[1], rot1[2]))
+                    current_net.wirelength += len1
+                    start_l = getattr(current_net.NetPort1, "routing_layer", None) or 0
+                    current_net.layer_wirelengths[start_l] = (
+                        current_net.layer_wirelengths.get(start_l, 0.0) + len1
+                    )
+                except Exception as e:
+                    warn_msg = (
+                        f"[3D Router WARNING] Failed to connect start access waveguide "
+                        f"for net '{current_net.netName}': {e}"
+                    )
+                    logger.warning(warn_msg)
+                    print(warn_msg)
+
+            if (
+                np.linalg.norm(
+                    np.array(end_port.dcenter)
+                    - np.array(wg_subpaths[-1].ports["o2"].dcenter)
+                )
+                >= 0.05
+            ):
+                try:
+                    access_wg2 = gf.Component()
+                    try:
+                        rot2, len2 = self._generate_accessing_waveguide_ports(
+                            end_port, wg_subpaths[-1].ports["o2"], access_wg2
+                        )
+                    except Exception:
+                        xs = gf.cross_section.strip(
+                            width=end_port.dwidth,
+                            layer=end_port.layer,
+                            radius=self._config.dr.bend_radius,
+                        )
+                        route2 = gf.routing.route_single(
+                            access_wg2,
+                            port1=end_port,
+                            port2=wg_subpaths[-1].ports["o2"],
+                            cross_section=xs,
+                        )
+                        rot2, len2 = None, getattr(route2, "length", 0.0) * 1e-3
+                    ref2 = final_component << access_wg2
+                    if rot2 is not None:
+                        ref2.rotate(rot2[0], (rot2[1], rot2[2]))
+                    current_net.wirelength += len2
+                    end_l = getattr(current_net.NetPort2, "routing_layer", None) or 0
+                    current_net.layer_wirelengths[end_l] = (
+                        current_net.layer_wirelengths.get(end_l, 0.0) + len2
+                    )
+                except Exception as e:
+                    warn_msg = (
+                        f"[3D Router WARNING] Failed to connect end access waveguide "
+                        f"for net '{current_net.netName}': {e}"
+                    )
+                    logger.warning(warn_msg)
+                    print(warn_msg)
+
+        current_net.wg_component.clear()
+        current_net.wg_component.append(final_component)
+        self._cirdb.layout.add_ref(final_component)
+
     def post_processing(self):
         """post-processing after routing sucessfully"""
         radius = self._config.dr.bend_radius
         for net_name, current_net in self._cirdb.dbNets.items():
+            if getattr(current_net, "via_num", 0) > 0 or not current_net.routed_path:
+                continue
             segments, start_port, end_port = current_net.routed_path[0]
             align = alignment(
                 segments, start_port, end_port, radius, bend=gf.path.euler
@@ -625,8 +843,12 @@ class DrGridRoute(object):
                 current_net.routed_path[0][0] = align
 
         for cur_net_name, current_net in self._cirdb.dbNets.items():
+            if getattr(current_net, "via_num", 0) > 0:
+                continue
             for crossing_net_name in current_net.crossing_nets:
                 cross_net = self._cirdb.dbNets[crossing_net_name]
+                if getattr(cross_net, "via_num", 0) > 0:
+                    continue
                 if cur_net_name in cross_net.crossing_nets:  # Double check the crossing
                     cross_net.crossing_nets.remove(cur_net_name)
 
@@ -669,6 +891,11 @@ class DrGridRoute(object):
                     path2.append(subpath2_2)
 
         for net_name, current_net in self._cirdb.dbNets.items():
+            if getattr(current_net, "via_num", 0) > 0:
+                self._finalize_3d_net(current_net)
+                continue
+            if not current_net.routed_path:
+                continue
             path_count = len(current_net.routed_path)
             crossing_number = max(0, path_count - 1)
             current_net.crossing_num = crossing_number
@@ -867,12 +1094,7 @@ class DrGridRoute(object):
                     device_loss += output_device_loss
 
                 via_count = getattr(current_net, "via_num", 0)
-                insertion_loss = (
-                    current_net.wirelength * propagation_loss
-                    + current_net.bending * bending_loss
-                    + current_net.crossing_num * crossing_loss
-                    + via_count * via_loss
-                ) + device_loss
+                insertion_loss = self._compute_net_routing_loss(current_net) + device_loss
                 DRV += current_net.vionets
                 print(
                     f"Net: {net_name}, WL: {current_net.wirelength:.3f} um, Accumulated bend: {current_net.bending:.1f}, Crossing: {current_net.crossing_num}, Vias: {via_count}, insertion loss: {insertion_loss:.3f}, DRV: {current_net.vionets}"
@@ -914,12 +1136,7 @@ class DrGridRoute(object):
             for net_name, current_net in dbNets.items():
                 i += 1
                 via_count = getattr(current_net, "via_num", 0)
-                insertion_loss = (
-                    current_net.wirelength * propagation_loss
-                    + current_net.bending * bending_loss
-                    + current_net.crossing_num * crossing_loss
-                    + via_count * via_loss
-                )
+                insertion_loss = self._compute_net_routing_loss(current_net)
                 DRV += current_net.vionets
                 print(
                     f"Net: {net_name}, WL: {current_net.wirelength:.3f} um, Accumulated bend: {current_net.bending:.1f}, Crossing: {current_net.crossing_num}, Vias: {via_count}, insertion loss: {insertion_loss:.3f}, DRV: {current_net.vionets}"

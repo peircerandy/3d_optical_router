@@ -34,7 +34,7 @@ dr:
     1:
       name: "SiN"
       material: "Silicon Nitride"
-      gds_layer: [2, 0]
+      gds_layer: [4, 0]
       loss_propagation: 0.15  # dB/cm (Xia et al.)
       loss_bending: 0.01      # dB per 90-deg bend
       bend_radius: 25.0       # um minimum bend radius
@@ -55,6 +55,7 @@ dr:
       taper_width: 2.0        # um transverse width
       tip_width_from: 0.15    # um tip width on origin tier
       tip_width_to: 0.15      # um tip width on destination tier
+      # overlap: 0.1          # optional um straight-stub overlap at taper ends (default: min(0.1, 0.25 * min(w_from, w_to)))
       via_layer: [3, 0]       # GDS layer for via keep-out / transition marker
       bidirectional: true
 

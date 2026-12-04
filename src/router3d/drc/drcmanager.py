@@ -450,15 +450,41 @@ class DrcManager(object):
                 spread(ori)
 
     def updateBitmap(self, rectangles, netID, routing_layer=0):
-        waveguide_types = (1, 90, 180, 45, 135)
+        if isinstance(rectangles, dict):
+            for layer, layer_rectangles in rectangles.items():
+                self.updateBitmap(
+                    layer_rectangles, netID, routing_layer=int(layer)
+                )
+            return
+
+        (
+            curve_rects,
+            straight_90,
+            straight_0,
+            straight_45,
+            straight_135,
+        ) = rectangles
+        waveguide_groups = (
+            (curve_rects, 1),
+            (straight_90, 90),
+            (straight_0, 180),
+            (straight_45, 45),
+            (straight_135, 135),
+        )
+        routing_layer = int(routing_layer)
         net = self._cirdb.dbNets[netID]
-        for rects, wgtype in zip(rectangles, waveguide_types):
+        for rects, wgtype in waveguide_groups:
             for rect in rects:
                 x, y = int(rect[0]), int(rect[1])
-                net.rwguide.add((x, y, routing_layer))
-                self._bitmap.bitMap[x, y, routing_layer].update(
-                    "waveguide", id=netID, wgtype=wgtype
-                )
+                if (
+                    0 <= x < self.width
+                    and 0 <= y < self.height
+                    and 0 <= routing_layer < self.layers
+                ):
+                    net.rwguide.add((x, y, routing_layer))
+                    self._bitmap.bitMap[x, y, routing_layer].update(
+                        "waveguide", id=netID, wgtype=wgtype
+                    )
 
     """To do:
     DRC check based on the crossing size
