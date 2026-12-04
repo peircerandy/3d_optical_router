@@ -23,6 +23,8 @@ htmlcov/
 
 # EDA Outputs (large binaries)
 output/*.gds
+output/**/*.gds
+output/benchmarks/
 !output/preliminary_3d_test.gds
 build/
 

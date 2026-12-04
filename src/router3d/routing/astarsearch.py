@@ -825,9 +825,12 @@ class AstarSearch:
 
             # Snap outer subpath endpoints directly onto start_port / end_port (matching
             # LiDAR's alignment() behavior) so the Euler bend flows straight into the port
-            # without needing a tight S-bend or loop.
+            # without needing a tight S-bend or loop. For 2-point stubs adjacent to a taper,
+            # keep the taper endpoint fixed and bridge with a direct S-bend when offset.
             aligned_pts = sub_pts_arr.copy()
-            if idx == 0 and len(aligned_pts) >= 2:
+            is_first = idx == 0
+            is_last = idx == len(subpaths) - 1
+            if is_first and len(aligned_pts) >= 3:
                 sp = self.start_port.gf_port.dcenter
                 s_ori = round(self.start_port.orientation) % 180
                 if s_ori == 0:
@@ -838,7 +841,7 @@ class AstarSearch:
                     aligned_pts[0][0] = sp[0]
                     aligned_pts[1][0] = sp[0]
                     aligned_pts[0][1] = sp[1]
-            if idx == len(subpaths) - 1 and len(aligned_pts) >= 2:
+            if is_last and len(aligned_pts) >= 3:
                 ep = self.end_port.gf_port.dcenter
                 e_ori = round(self.end_port.orientation) % 180
                 if e_ori == 0:
@@ -851,41 +854,99 @@ class AstarSearch:
                     aligned_pts[-1][1] = ep[1]
 
             if len(sub_pts_arr) >= 2:
+                xs = gf.cross_section.strip(width=layer_w, layer=gds_layer)
                 sub_route = None
-                try:
+                used_direct_sbend = False
+                if len(aligned_pts) == 2 and (is_first or is_last):
+                    p_start = (
+                        tuple(self.start_port.gf_port.dcenter)
+                        if is_first
+                        else tuple(aligned_pts[0])
+                    )
+                    p_end = (
+                        tuple(self.end_port.gf_port.dcenter)
+                        if is_last
+                        else tuple(aligned_pts[-1])
+                    )
+                    dx_s = p_end[0] - p_start[0]
+                    dy_s = p_end[1] - p_start[1]
+                    ang = (
+                        round(self.start_port.orientation) % 360
+                        if is_first
+                        else (round(self.end_port.orientation) + 180) % 360
+                    )
+                    if ang in (0, 90, 180, 270):
+                        if ang == 0:
+                            L_val, H_val = dx_s, dy_s
+                        elif ang == 90:
+                            L_val, H_val = dy_s, -dx_s
+                        elif ang == 180:
+                            L_val, H_val = -dx_s, -dy_s
+                        else:
+                            L_val, H_val = -dy_s, dx_s
+                        if L_val > 0.5 and abs(H_val) > 1e-3:
+                            try:
+                                sb_c = gf.components.bend_s(
+                                    size=(L_val, H_val), cross_section=xs
+                                )
+                                stub_c = gf.Component()
+                                sb_ref = stub_c << sb_c
+                                if ang != 0:
+                                    sb_ref.rotate(ang)
+                                sb_ref.move(p_start)
+                                stub_c.add_ports(sb_ref.ports)
+                                sub_route = stub_c
+                                seg_len = float(
+                                    sb_c.info.get("length", math.hypot(L_val, H_val))
+                                )
+                                total_length += seg_len
+                                layer_wirelengths[layer] = (
+                                    layer_wirelengths.get(layer, 0.0) + seg_len
+                                )
+                                all_segments.extend([list(p_start), list(p_end)])
+                                used_direct_sbend = True
+                            except Exception:
+                                sub_route = None
+                    if not used_direct_sbend:
+                        aligned_pts[0] = p_start
+                        aligned_pts[-1] = p_end
+
+                if not used_direct_sbend:
                     try:
-                        P, segments, acc_bend = smooth(
-                            points=aligned_pts,
-                            radius=layer_radius - 1e-3,
-                            bend=gf.path.euler,
-                            use_eff=True,
-                            alignment=False,
-                        )
-                    except Exception:
-                        P, segments, acc_bend = smooth(
-                            points=sub_pts_arr,
-                            radius=layer_radius - 1e-3,
-                            bend=gf.path.euler,
-                            use_eff=True,
-                            alignment=False,
-                        )
-                    sub_route = gf.path.extrude(P, width=layer_w, layer=gds_layer)
-                    seg_len = P.length()
-                    total_length += seg_len
-                    total_bending += acc_bend
-                    layer_wirelengths[layer] = layer_wirelengths.get(layer, 0.0) + seg_len
-                    layer_bendings[layer] = layer_bendings.get(layer, 0.0) + acc_bend
-                    all_segments.extend(segments.tolist())
-                except Exception:
-                    try:
-                        P = gf.Path(sub_pts_arr)
-                        sub_route = gf.path.extrude(P, width=layer_w, layer=gds_layer)
+                        try:
+                            P, segments, acc_bend = smooth(
+                                points=aligned_pts,
+                                radius=layer_radius - 1e-3,
+                                bend=gf.path.euler,
+                                use_eff=True,
+                                alignment=False,
+                            )
+                        except Exception:
+                            P, segments, acc_bend = smooth(
+                                points=sub_pts_arr,
+                                radius=layer_radius - 1e-3,
+                                bend=gf.path.euler,
+                                use_eff=True,
+                                alignment=False,
+                            )
+                        sub_route = gf.path.extrude(P, cross_section=xs)
                         seg_len = P.length()
                         total_length += seg_len
+                        total_bending += acc_bend
                         layer_wirelengths[layer] = layer_wirelengths.get(layer, 0.0) + seg_len
-                        all_segments.extend(sub_pts_arr.tolist())
+                        layer_bendings[layer] = layer_bendings.get(layer, 0.0) + acc_bend
+                        all_segments.extend(segments.tolist())
                     except Exception:
-                        sub_route = None
+                        try:
+                            pts_fb = aligned_pts if len(aligned_pts) == 2 else sub_pts_arr
+                            P = gf.Path(pts_fb)
+                            sub_route = gf.path.extrude(P, cross_section=xs)
+                            seg_len = P.length()
+                            total_length += seg_len
+                            layer_wirelengths[layer] = layer_wirelengths.get(layer, 0.0) + seg_len
+                            all_segments.extend(pts_fb.tolist())
+                        except Exception:
+                            sub_route = None
 
                 if sub_route is not None:
                     self._net.wg_component.append(sub_route)

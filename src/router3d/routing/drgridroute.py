@@ -788,18 +788,24 @@ class DrGridRoute(object):
                             start_port, wg_subpaths[0].ports["o1"], access_wg1
                         )
                     except Exception:
-                        xs = gf.cross_section.strip(
-                            width=start_port.dwidth,
-                            layer=start_port.layer,
-                            radius=self._config.dr.bend_radius,
+                        gap = float(
+                            np.linalg.norm(
+                                np.array(start_port.dcenter)
+                                - np.array(wg_subpaths[0].ports["o1"].dcenter)
+                            )
                         )
-                        route1 = gf.routing.route_single(
-                            access_wg1,
-                            port1=start_port,
-                            port2=wg_subpaths[0].ports["o1"],
-                            cross_section=xs,
-                        )
-                        rot1, len1 = None, getattr(route1, "length", 0.0) * 1e-3
+                        if gap <= 2.5 * self._config.dr.grid_resolution:
+                            xs = gf.cross_section.strip(
+                                width=start_port.dwidth,
+                                layer=start_port.layer,
+                            )
+                            bridge_p = gf.Path(
+                                [start_port.dcenter, wg_subpaths[0].ports["o1"].dcenter]
+                            )
+                            access_wg1.add_ref(gf.path.extrude(bridge_p, cross_section=xs))
+                            rot1, len1 = None, float(bridge_p.length())
+                        else:
+                            raise
                     ref1 = final_component << access_wg1
                     if rot1 is not None:
                         ref1.rotate(rot1[0], (rot1[1], rot1[2]))
@@ -830,18 +836,24 @@ class DrGridRoute(object):
                             end_port, wg_subpaths[-1].ports["o2"], access_wg2
                         )
                     except Exception:
-                        xs = gf.cross_section.strip(
-                            width=end_port.dwidth,
-                            layer=end_port.layer,
-                            radius=self._config.dr.bend_radius,
+                        gap = float(
+                            np.linalg.norm(
+                                np.array(end_port.dcenter)
+                                - np.array(wg_subpaths[-1].ports["o2"].dcenter)
+                            )
                         )
-                        route2 = gf.routing.route_single(
-                            access_wg2,
-                            port1=end_port,
-                            port2=wg_subpaths[-1].ports["o2"],
-                            cross_section=xs,
-                        )
-                        rot2, len2 = None, getattr(route2, "length", 0.0) * 1e-3
+                        if gap <= 2.5 * self._config.dr.grid_resolution:
+                            xs = gf.cross_section.strip(
+                                width=end_port.dwidth,
+                                layer=end_port.layer,
+                            )
+                            bridge_p = gf.Path(
+                                [end_port.dcenter, wg_subpaths[-1].ports["o2"].dcenter]
+                            )
+                            access_wg2.add_ref(gf.path.extrude(bridge_p, cross_section=xs))
+                            rot2, len2 = None, float(bridge_p.length())
+                        else:
+                            raise
                     ref2 = final_component << access_wg2
                     if rot2 is not None:
                         ref2.rotate(rot2[0], (rot2[1], rot2[2]))

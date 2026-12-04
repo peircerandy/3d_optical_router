@@ -33,6 +33,8 @@ class DrcManager(object):
             }
 
         self._gds_layer_to_routing_layer = {}
+        self.layer_bend_params = {}
+        self.layer_allow_crossings = {}
         for routing_layer_id, layer_info in layer_config.items():
             routing_layer_id = int(routing_layer_id)
             gds_layer = layer_info.get("gds_layer", [routing_layer_id + 1, 0])
@@ -48,6 +50,15 @@ class DrcManager(object):
                     f"got {gds_layer!r}"
                 )
             self._gds_layer_to_routing_layer[gds_layer] = routing_layer_id
+            layer_r_um = float(layer_info.get("bend_radius", config.dr.bend_radius))
+            self.layer_bend_params[routing_layer_id] = (
+                math.ceil(layer_r_um / self.resolution),
+                math.ceil(layer_r_um * 0.415 / self.resolution),
+                math.ceil(layer_r_um * 0.3 / self.resolution),
+            )
+            self.layer_allow_crossings[routing_layer_id] = bool(
+                layer_info.get("allow_crossings", True)
+            )
 
         bitmap_layer_count = max(self._gds_layer_to_routing_layer.values()) + 1
         self._bitmap = Bitmap(
@@ -509,6 +520,10 @@ class DrcManager(object):
         layer = currentNode_pos[3] if len(currentNode_pos) > 3 else 0
         nb_type = step[3]  # check type
         dbNets = self._cirdb.dbNets
+        layer_radius, layer_b45_1, layer_b45_2 = getattr(
+            self, "layer_bend_params", {}
+        ).get(layer, (self.radius, self.ben_45_part1, self.ben_45_part2))
+        layer_allow_cross = getattr(self, "layer_allow_crossings", {}).get(layer, True)
 
         def check_node(index, check_net=None):
             return self.checkSingleNode((*index[:3], layer), check_net)
@@ -534,6 +549,7 @@ class DrcManager(object):
                     elif abs(check_ori - nType) == 90:
                         if (
                             not crossing_enable
+                            or not layer_allow_cross
                             or crossing_budget <= 0
                             or dbNets[nNet].current_budget <= 0
                         ):
@@ -608,6 +624,7 @@ class DrcManager(object):
                     ) % 180 == 0:  # 45+135 / 225+135 / 135+45 / 315+45
                         if (
                             not crossing_enable
+                            or not layer_allow_cross
                             or crossing_budget <= 0
                             or dbNets[nNet].current_budget <= 0
                         ):
@@ -671,7 +688,7 @@ class DrcManager(object):
                 checkstep1 = self.checkSteps[ori1]
                 checkstep2 = checkstep
                 # check_len = self.straight_45_part2
-                for _ in range(self.ben_45_part2):
+                for _ in range(layer_b45_2):
                     checkX += checkstep1[0]
                     checkY += checkstep1[1]
                     bviolated, nType, nNet = checkBitmap(
@@ -684,7 +701,7 @@ class DrcManager(object):
                             return (True, None, nType, nNet)
                         else:
                             violated_net.add(nNet)
-                for _ in range(self.ben_45_part1):
+                for _ in range(layer_b45_1):
                     checkX += checkstep2[0]
                     checkY += checkstep2[1]
                     bviolated, nType, nNet = checkBitmap(
@@ -724,7 +741,7 @@ class DrcManager(object):
                 ori2 = check_ori
                 checkstep1 = self.checkSteps[ori1]
                 checkstep2 = checkstep
-                for _ in range(self.ben_45_part1):
+                for _ in range(layer_b45_1):
                     checkX += checkstep1[0]
                     checkY += checkstep1[1]
                     bviolated, nType, nNet = checkBitmap(
@@ -737,7 +754,7 @@ class DrcManager(object):
                             return (True, None, nType, nNet)
                         else:
                             violated_net.add(nNet)
-                for _ in range(self.ben_45_part2):
+                for _ in range(layer_b45_2):
                     checkX += checkstep2[0]
                     checkY += checkstep2[1]
                     bviolated, nType, nNet = checkBitmap(
@@ -777,7 +794,7 @@ class DrcManager(object):
                 ori2 = check_ori
                 checkstep1 = self.checkSteps[ori1]
                 checkstep2 = checkstep
-                for _ in range(self.ben_45_part1):
+                for _ in range(layer_b45_1):
                     checkX += checkstep1[0]
                     checkY += checkstep1[1]
                     bviolated, nType, nNet = checkBitmap(
@@ -791,7 +808,7 @@ class DrcManager(object):
                         else:
                             violated_net.add(nNet)
                 ori3 = (ori1 + ori2) / 2
-                for _ in range(self.radius - self.ben_45_part1):
+                for _ in range(layer_radius - layer_b45_1):
                     checkX += checkstep1[0] + checkstep2[0]
                     checkY += checkstep1[1] + checkstep2[1]
                     bviolated, nType, nNet = checkBitmap(
@@ -804,7 +821,7 @@ class DrcManager(object):
                             return (True, None, nType, nNet)
                         else:
                             violated_net.add(nNet)
-                for _ in range(self.ben_45_part1):
+                for _ in range(layer_b45_1):
                     checkX += checkstep2[0]
                     checkY += checkstep2[1]
                     bviolated, nType, nNet = checkBitmap(
@@ -903,7 +920,11 @@ class DrcManager(object):
         checkstep = self.checkSteps[check_ori]
         checkX = currentNode_pos[0]
         checkY = currentNode_pos[1]
+        layer = currentNode_pos[3] if len(currentNode_pos) > 3 else 0
         nb_type = step[3]  # check type
+        layer_radius, layer_b45_1, layer_b45_2 = getattr(
+            self, "layer_bend_params", {}
+        ).get(layer, (self.radius, self.ben_45_part1, self.ben_45_part2))
 
         checkcrossing = self.checkSingleNode
         if self.resolution > 1:
@@ -1120,7 +1141,7 @@ class DrcManager(object):
                 ori2 = check_ori
                 checkstep1 = self.checkSteps[ori1]
                 checkstep2 = checkstep
-                for _ in range(self.ben_45_part1):
+                for _ in range(layer_b45_1):
                     checkX += checkstep1[0]
                     checkY += checkstep1[1]
                     bviolated, nType, nNet = checkBitmap(
@@ -1133,7 +1154,7 @@ class DrcManager(object):
                             return (True, None, nType, nNet)
                         else:
                             violated_net.add(nNet)
-                for _ in range(self.ben_45_part2):
+                for _ in range(layer_b45_2):
                     checkX += checkstep2[0]
                     checkY += checkstep2[1]
                     bviolated, nType, nNet = checkBitmap(
@@ -1173,7 +1194,7 @@ class DrcManager(object):
                 ori2 = check_ori
                 checkstep1 = self.checkSteps[ori1]
                 checkstep2 = checkstep
-                for _ in range(self.ben_45_part1):
+                for _ in range(layer_b45_1):
                     checkX += checkstep1[0]
                     checkY += checkstep1[1]
                     bviolated, nType, nNet = checkBitmap(
@@ -1187,7 +1208,7 @@ class DrcManager(object):
                         else:
                             violated_net.add(nNet)
                 ori3 = (ori1 + ori2) / 2
-                for _ in range(self.radius - self.ben_45_part1):
+                for _ in range(layer_radius - layer_b45_1):
                     checkX += checkstep1[0] + checkstep2[0]
                     checkY += checkstep1[1] + checkstep2[1]
                     bviolated, nType, nNet = checkBitmap(
@@ -1200,7 +1221,7 @@ class DrcManager(object):
                             return (True, None, nType, nNet)
                         else:
                             violated_net.add(nNet)
-                for _ in range(self.ben_45_part1):
+                for _ in range(layer_b45_1):
                     checkX += checkstep2[0]
                     checkY += checkstep2[1]
                     bviolated, nType, nNet = checkBitmap(
