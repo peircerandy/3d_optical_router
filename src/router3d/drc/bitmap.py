@@ -133,7 +133,7 @@ class Bitmap:
                     for layer in range(self.layers):
                         self[x, y, layer].update("blk", blk.instanceName)
 
-    def initPorts(self, dbNets, port_length=5):
+    def initPorts(self, dbNets, port_length=5, routing_layer_for_port=None):
         orientations = {
             0.0: np.array([1, 0]),
             90.0: np.array([0, 1]),
@@ -141,92 +141,67 @@ class Bitmap:
             270.0: np.array([0, -1]),
         }
 
+        def mark_port(port, net_name):
+            routing_layer = (
+                routing_layer_for_port(port)
+                if routing_layer_for_port is not None
+                else getattr(port, "routing_layer", 0)
+            )
+            routing_layer = int(routing_layer or 0)
+            if not 0 <= routing_layer < self.layers:
+                raise ValueError(
+                    f"Port {getattr(port, 'port_name', '<unknown>')} uses "
+                    f"unavailable bitmap layer {routing_layer}"
+                )
+
+            orientation = port.port.orientation
+            ori = orientations[orientation]
+            loc = (np.array(port.port.center) / self._resolution).astype(np.int32)
+
+            def node_at(x, y):
+                return self[x, y, routing_layer]
+
+            while node_at(loc[0], loc[1]).type == "blk":
+                loc += ori
+            if orientation == 0 or orientation == 180:
+                if (
+                    node_at(loc[0], loc[1] + 1).type == "empty"
+                    and node_at(loc[0], loc[1] - 1).type == "empty"
+                ):
+                    pass
+                elif (
+                    node_at(loc[0], loc[1] + 1).type != "empty"
+                    and node_at(loc[0], loc[1] - 1).type != "empty"
+                ):
+                    assert 0
+                elif node_at(loc[0], loc[1] + 1).type != "empty":
+                    loc += np.array([0, -1])
+                else:
+                    loc += np.array([0, 1])
+            else:
+                if (
+                    node_at(loc[0] + 1, loc[1]).type == "empty"
+                    and node_at(loc[0] - 1, loc[1]).type == "empty"
+                ):
+                    pass
+                elif (
+                    node_at(loc[0] + 1, loc[1]).type != "empty"
+                    and node_at(loc[0] - 1, loc[1]).type != "empty"
+                ):
+                    assert 0
+                elif node_at(loc[0] + 1, loc[1]).type != "empty":
+                    loc += np.array([-1, 0])
+                else:
+                    loc += np.array([1, 0])
+            for _ in range(port_length):
+                node_at(loc[0], loc[1]).update("port", net_name)
+                port.port_grids.append((loc[0], loc[1]))
+                loc += ori
+
         for net_name, net in dbNets.items():
-            Port1 = net.NetPort1
-            Port2 = net.NetPort2
+            mark_port(net.NetPort1, net_name)
+            mark_port(net.NetPort2, net_name)
 
-            ori = orientations[Port1.port.orientation]
-            loc = (np.array(Port1.port.center) / self._resolution).astype(np.int32)
-
-            while self[loc[0], loc[1]].type == "blk":
-                loc += ori
-            if Port1.port.orientation == 0 or Port1.port.orientation == 180:
-                if (
-                    self[loc[0], loc[1] + 1].type == "empty"
-                    and self[loc[0], loc[1] - 1].type == "empty"
-                ):
-                    pass
-                elif (
-                    self[loc[0], loc[1] + 1].type != "empty"
-                    and self[loc[0], loc[1] - 1].type != "empty"
-                ):
-                    assert 0
-                elif self[loc[0], loc[1] + 1].type != "empty":
-                    loc += np.array([0, -1])
-                else:
-                    loc += np.array([0, 1])
-            else:
-                if (
-                    self[loc[0] + 1, loc[1]].type == "empty"
-                    and self[loc[0] - 1, loc[1]].type == "empty"
-                ):
-                    pass
-                elif (
-                    self[loc[0] + 1, loc[1]].type != "empty"
-                    and self[loc[0] - 1, loc[1]].type != "empty"
-                ):
-                    assert 0
-                elif self[loc[0] + 1, loc[1]].type != "empty":
-                    loc += np.array([-1, 0])
-                else:
-                    loc += np.array([1, 0])
-            for _ in range(port_length):
-                self[loc[0], loc[1]].update("port", net_name)
-                Port1.port_grids.append((loc[0], loc[1]))
-                loc += ori
-
-            ori = orientations[Port2.port.orientation]
-            loc = (np.array(Port2.port.center) / self._resolution).astype(np.int32)
-            while self[loc[0], loc[1]].type == "blk":
-                loc += ori
-            # only support 0/90/180/270 orientaion now
-            if Port2.port.orientation == 0 or Port2.port.orientation == 180:
-                if (
-                    self[loc[0], loc[1] + 1].type == "empty"
-                    and self[loc[0], loc[1] - 1].type == "empty"
-                ):
-                    pass
-                elif (
-                    self[loc[0], loc[1] + 1].type != "empty"
-                    and self[loc[0], loc[1] - 1].type != "empty"
-                ):
-                    assert 0
-                elif self[loc[0], loc[1] + 1].type != "empty":
-                    loc += np.array([0, -1])
-                else:
-                    loc += np.array([0, 1])
-            else:
-                if (
-                    self[loc[0] + 1, loc[1]].type == "empty"
-                    and self[loc[0] - 1, loc[1]].type == "empty"
-                ):
-                    pass
-                elif (
-                    self[loc[0] + 1, loc[1]].type != "empty"
-                    and self[loc[0] - 1, loc[1]].type != "empty"
-                ):
-                    assert 0
-                elif self[loc[0] + 1, loc[1]].type != "empty":
-                    loc += np.array([-1, 0])
-                else:
-                    loc += np.array([1, 0])
-            for _ in range(port_length):
-                self[loc[0], loc[1]].update("port", net_name)
-                Port2.port_grids.append((loc[0], loc[1]))
-                loc += ori
-
-        
-        
     def __getitem__(self, index):
         if isinstance(index, tuple):
             if len(index) == 2:

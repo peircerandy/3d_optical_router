@@ -99,6 +99,44 @@ class TestDrcManager(unittest.TestCase):
             self.assertEqual(manager.bitMap[grid[0], grid[1], 0].type, "empty")
         self.assertEqual(port.routing_layer, 1)
 
+    def test_initBitmapPorts_marks_each_net_endpoint_on_its_routing_layer(self):
+        manager = make_manager(
+            layers={
+                0: {"gds_layer": [1, 0]},
+                1: {"gds_layer": [2, 0]},
+            }
+        )
+        port1 = SimpleNamespace(
+            port=SimpleNamespace(orientation=0, center=(0, 4)),
+            pin_layer=[1, 0],
+            port_grids=[],
+        )
+        port2 = SimpleNamespace(
+            port=SimpleNamespace(orientation=180, center=(18, 4)),
+            pin_layer=[2, 0],
+            port_grids=[],
+        )
+        manager._cirdb.dbNets = {
+            "net-1": SimpleNamespace(NetPort1=port1, NetPort2=port2)
+        }
+
+        manager.initBitmapPorts()
+
+        self.assertEqual(port1.routing_layer, 0)
+        self.assertEqual(port2.routing_layer, 1)
+        self.assertEqual(
+            port1.port_grids, [(0, 2), (1, 2), (2, 2), (3, 2), (4, 2)]
+        )
+        self.assertEqual(
+            port2.port_grids, [(9, 2), (8, 2), (7, 2), (6, 2), (5, 2)]
+        )
+        for x, y in port1.port_grids:
+            self.assertEqual(manager.bitMap[x, y, 0].type, "port")
+            self.assertEqual(manager.bitMap[x, y, 1].type, "empty")
+        for x, y in port2.port_grids:
+            self.assertEqual(manager.bitMap[x, y, 1].type, "port")
+            self.assertEqual(manager.bitMap[x, y, 0].type, "empty")
+
     def test_bitmap_allocates_for_every_configured_routing_layer(self):
         manager = make_manager(
             layers={
@@ -110,7 +148,7 @@ class TestDrcManager(unittest.TestCase):
 
         self.assertEqual(manager.bitMap.shape[2], 3)
 
-    def test_spread_ports_separates_ports_from_different_routing_layers(self):
+    def test_initPorts_separates_ports_from_different_routing_layers(self):
         manager = make_manager(
             layers={
                 0: {"gds_layer": [1, 0]},
@@ -148,10 +186,16 @@ class TestDrcManager(unittest.TestCase):
             )
             instances[other_name] = SimpleNamespace(port_0=[object()])
         manager._cirdb.dbNets = nets
-        manager._cirdb._inst_blks = instances
+        manager._cirdb._inst_blks = {
+            **instances,
+            "instance": SimpleNamespace(
+                get_ports_list=lambda orientation: ports if orientation == 0 else []
+            ),
+        }
+        manager._cirdb.initBlk = {"instance": object()}
         manager._cirdb._group_Nets = {}
 
-        manager.spread_ports("instance", ports, ori=0)
+        manager.initPorts()
 
         self.assertEqual(ports[0].routing_layer, 0)
         self.assertEqual(ports[1].routing_layer, 1)

@@ -41,7 +41,7 @@ class DrGridRoute(object):
         if self._config.dr.group:
             self._drcmgr.initPorts()
         else:
-            self._drcmgr.bitMap.initPorts(self._cirdb.dbNets)
+            self._drcmgr.initBitmapPorts()
 
         # initialize net routing priority queue
         self.net_PQ = AdvancedPriorityQueue()

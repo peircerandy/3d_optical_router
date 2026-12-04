@@ -164,6 +164,12 @@ class DrcManager(object):
             spread_ports(ins_name, ports_180, ori=180)
             spread_ports(ins_name, ports_270, ori=270)
 
+    def initBitmapPorts(self):
+        self._bitmap.initPorts(
+            self._cirdb.dbNets,
+            routing_layer_for_port=self._routing_layer_for_port,
+        )
+
     def spread_ports(self, ins_name, ports, ori=0, spacing=12):
         orientations = {
             0.0: np.array([1, 0]),
