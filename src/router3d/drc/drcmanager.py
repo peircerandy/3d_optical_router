@@ -1285,6 +1285,7 @@ class DrcManager(object):
 
     def checkSpacing(self, neighbor, check_region, groups={}):
         x, y, ori = neighbor.pos[:3]
+        layer = neighbor.pos[3] if len(neighbor.pos) > 3 else 0
         self._bitmap
         bitMap = self._bitmap.bitMap
         count = 0
@@ -1294,7 +1295,7 @@ class DrcManager(object):
             case 0 | 180:
                 for i in range(1, check_region + 1):
                     checkx, checky = clip2(x, y + i, height, width)
-                    ans = bitMap[checkx, checky]
+                    ans = bitMap[checkx, checky, layer]
                     nets = ans.netID
                     if ans.type in {"blk", "port"}:
                         count += 1
@@ -1304,7 +1305,7 @@ class DrcManager(object):
                         else:
                             count += 1
                     checkx, checky = clip2(x, y - i, height, width)
-                    ans = bitMap[checkx, checky]
+                    ans = bitMap[checkx, checky, layer]
                     nets = ans.netID
                     if ans.type in {"blk", "port"}:
                         count += 1
@@ -1318,7 +1319,7 @@ class DrcManager(object):
             case 90 | 270:
                 for i in range(1, check_region + 1):
                     checkx, checky = clip2(x + i, y, height, width)
-                    ans = bitMap[checkx, checky]
+                    ans = bitMap[checkx, checky, layer]
                     type = ans.type
                     if type != "empty":
                         if type in {"port", "blk"}:
@@ -1330,7 +1331,7 @@ class DrcManager(object):
                             else:
                                 count += 1
                     checkx, checky = clip2(x - i, y, height, width)
-                    ans = bitMap[checkx, checky]
+                    ans = bitMap[checkx, checky, layer]
                     type = ans.type
                     if type != "empty":
                         if type in {"port", "blk"}:
@@ -1346,7 +1347,7 @@ class DrcManager(object):
             case 45 | 225:
                 for i in range(1, check_region + 1):
                     checkx, checky = clip2(x + i, y - i, height, width)
-                    ans = bitMap[checkx, checky]
+                    ans = bitMap[checkx, checky, layer]
                     nets = ans.netID
                     if ans.type in {"blk", "port"}:
                         count += 1
@@ -1356,7 +1357,7 @@ class DrcManager(object):
                         else:
                             count += 1
                     checkx, checky = clip2(x - i, y + i, height, width)
-                    ans = bitMap[checkx, checky]
+                    ans = bitMap[checkx, checky, layer]
                     nets = ans.netID
                     if ans.type in {"blk", "port"}:
                         count += 1
@@ -1370,7 +1371,7 @@ class DrcManager(object):
             case 135 | 315:
                 for i in range(1, check_region + 1):
                     checkx, checky = clip2(x + i, y + i, height, width)
-                    ans = bitMap[checkx, checky]
+                    ans = bitMap[checkx, checky, layer]
                     nets = ans.netID
                     if ans.type in {"blk", "port"}:
                         count += 1
@@ -1380,7 +1381,7 @@ class DrcManager(object):
                         else:
                             count += 1
                     checkx, checky = clip2(x - i, y - i, height, width)
-                    ans = bitMap[checkx, checky]
+                    ans = bitMap[checkx, checky, layer]
                     nets = ans.netID
                     if ans.type in {"blk", "port"}:
                         count += 1

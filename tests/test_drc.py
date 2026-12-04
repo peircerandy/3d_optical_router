@@ -338,6 +338,15 @@ class TestDrcManager(unittest.TestCase):
         self.assertEqual(manager.checkSpacing(neighbor, 1, {"net-1": None}), 0)
         self.assertEqual(manager.checkSpacing(neighbor, 1), 1)
 
+    def test_checkSpacing_only_counts_obstacles_on_the_neighbors_layer(self):
+        manager = make_manager()
+        manager.bitMap[5, 3, 1].update("blk", "upper-layer-block")
+        lower_layer_neighbor = SimpleNamespace(pos=(5, 2, 0, 0))
+        upper_layer_neighbor = SimpleNamespace(pos=(5, 2, 0, 1))
+
+        self.assertEqual(manager.checkSpacing(lower_layer_neighbor, 1), 0)
+        self.assertEqual(manager.checkSpacing(upper_layer_neighbor, 1), 1)
+
     def test_checkBitmap_reports_empty_and_occupied_neighborhoods(self):
         manager = make_manager()
 

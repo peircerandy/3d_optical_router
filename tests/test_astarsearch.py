@@ -136,6 +136,41 @@ class AStarSearchTests(unittest.TestCase):
         args, kwargs = search._drcmgr.checkTaperClearance.call_args
         self.assertEqual(args[3], (0, 1))
 
+    def test_hard_connection_records_route_on_its_layer(self):
+        search = AstarSearch.__new__(AstarSearch)
+        rectangles = ([(1, 1)], [], [], [], [])
+        path = [(1, 1), (2, 1)]
+        origin_path = [(1, 1, 0, 1), (2, 1, 0, 1)]
+        smoothed_path = SimpleNamespace(length=Mock(return_value=2))
+        segments = SimpleNamespace(tolist=lambda: [])
+        search.backTrack = Mock(return_value=(path, origin_path, set()))
+        search.vAllNodesMap = {}
+        search.radius = 1
+        search.resolution = 1
+        search._bStrictDRC = True
+        search._drcmgr = SimpleNamespace(
+            resolution=1, updateBitmap=Mock()
+        )
+        search._net = SimpleNamespace(netName="net-1", wg_component=[])
+        search._crossing_nets = set()
+        search.start_port = SimpleNamespace(gf_port=object())
+        search.end_port = SimpleNamespace(gf_port=object())
+        search.fast_split_polygon_to_rectangles = Mock(return_value=rectangles)
+        search.sets_union = Mock(return_value=rectangles)
+
+        with (
+            patch(
+                "router3d.routing.astarsearch.smooth",
+                return_value=(smoothed_path, segments, 0),
+            ),
+            patch("router3d.routing.astarsearch.gf.path.extrude", return_value=object()),
+        ):
+            self.assertTrue(search.hard_connection(object()))
+
+        search._drcmgr.updateBitmap.assert_called_once_with(
+            rectangles, "net-1", routing_layer=1
+        )
+
     def test_better_route_updates_node_cost(self):
         search = make_search()
         neighbor = GridAstarNode(pos=(1, 1, 0, 0), cost_g=5)

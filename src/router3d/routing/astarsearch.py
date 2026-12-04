@@ -977,7 +977,12 @@ class AstarSearch:
                     expanded_route, self._drcmgr.resolution
                 )
                 rect_union = self.sets_union(expanded_rect_route, rect_route)
-                self._drcmgr.updateBitmap(rect_route, self._net.netName)
+                routing_layer = (
+                    origin_path[0][3] if len(origin_path[0]) > 3 else 0
+                )
+                self._drcmgr.updateBitmap(
+                    rect_route, self._net.netName, routing_layer=routing_layer
+                )
             else:
                 pass
 
