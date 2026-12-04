@@ -1613,21 +1613,30 @@ class DrcManager(object):
         return host_net.crossing_check(slave_net, straight_length)
 
     # Final component DRC
-    def componentDRC(self, rectangles, instanceName: str, netName):
+    def componentDRC(
+        self, rectangles, instanceName: str, netName, routing_layer=0
+    ):
+        if isinstance(rectangles, dict):
+            return any(
+                self.componentDRC(
+                    layer_rectangles,
+                    instanceName,
+                    netName,
+                    routing_layer=int(layer),
+                )
+                for layer, layer_rectangles in rectangles.items()
+            )
+
+        routing_layer = int(routing_layer)
         for rects in rectangles:
             for rect in rects:
                 x, y = int(rect[0]), int(rect[1])
-                if (
-                    self._bitmap.bitMap[x][y].type == "blk"
-                    and self._bitmap.bitMap[x][y].blkID == instanceName
-                ):
+                node = self._bitmap.bitMap[x, y, routing_layer]
+                if node.type == "blk" and node.blkID == instanceName:
                     continue
-                elif (
-                    self._bitmap.bitMap[x][y].type == "port"
-                    and self._bitmap.bitMap[x][y].blkID == netName
-                ):
+                if node.type == "port" and node.blkID == netName:
                     continue
-                if self._bitmap.bitMap[x][y].type != "empty":
+                if node.type != "empty":
                     return True
         return False
 

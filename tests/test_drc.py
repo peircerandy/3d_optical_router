@@ -443,6 +443,32 @@ class TestDrcManager(unittest.TestCase):
             )
         )
 
+    def test_componentDRC_checks_the_requested_layer(self):
+        manager = make_manager(
+            layers={
+                0: {"gds_layer": [1, 0]},
+                1: {"gds_layer": [2, 0]},
+            }
+        )
+        rectangles = ([(2, 2)], [], [], [], [])
+        manager.bitMap[2, 2, 1].update("blk", "other-instance")
+
+        self.assertFalse(
+            manager.componentDRC(
+                rectangles, "instance-1", "net-1", routing_layer=0
+            )
+        )
+        self.assertTrue(
+            manager.componentDRC(
+                rectangles, "instance-1", "net-1", routing_layer=1
+            )
+        )
+        self.assertTrue(
+            manager.componentDRC(
+                {1: rectangles}, "instance-1", "net-1"
+            )
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
