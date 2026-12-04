@@ -372,15 +372,48 @@ class DrGridRoute(object):
         if self._config.show_temp:
             self.show_templayout()
 
-    def eval_net(self, net):
+    def _compute_net_routing_loss(self, current_net):
+        """Computes physical routing insertion loss (dB) using per-layer propagation & bend losses."""
+        layers_cfg = self._config.dr.get("layers", None)
         transitions_cfg = self._config.dr.get("transitions", {})
         via_loss = float(transitions_cfg.get("0-1", {}).get("loss_taper", 0.08))
-        insertoin_loss = (
-            self.prop * net.wirelength * 1e-4
-            + self.cross * net.crossing_num
-            + getattr(net, "via_num", 0) * via_loss
+
+        layer_wls = getattr(current_net, "layer_wirelengths", None) or {}
+        layer_bends = getattr(current_net, "layer_bendings", None) or {}
+
+        if layer_wls and layers_cfg:
+            prop_il = 0.0
+            for z, wl in layer_wls.items():
+                l_cfg = layers_cfg.get(z, layers_cfg.get(str(z), {}))
+                alpha_db_per_um = float(l_cfg.get("loss_propagation", self.prop)) * 1e-4
+                prop_il += wl * alpha_db_per_um
+        else:
+            prop_il = current_net.wirelength * (self.prop * 1e-4)
+
+        if layer_bends and layers_cfg:
+            bend_il = 0.0
+            for z, deg in layer_bends.items():
+                l_cfg = layers_cfg.get(z, layers_cfg.get(str(z), {}))
+                b_loss_90 = float(l_cfg.get("loss_bending", 0.03))
+                bend_il += (deg / 90.0) * b_loss_90
+        else:
+            default_b_90 = (
+                float(layers_cfg[0].get("loss_bending", 0.01))
+                if layers_cfg and 0 in layers_cfg
+                else 0.01
+            )
+            bend_il = (current_net.bending / 90.0) * default_b_90
+
+        via_count = getattr(current_net, "via_num", 0)
+        return (
+            prop_il
+            + bend_il
+            + current_net.crossing_num * self.cross
+            + via_count * via_loss
         )
-        return insertoin_loss
+
+    def eval_net(self, net):
+        return self._compute_net_routing_loss(net)
 
     def registar_net(self, cur_net):
         if self._config.show_temp:
@@ -730,6 +763,10 @@ class DrGridRoute(object):
                 if rot1 is not None:
                     ref1.rotate(rot1[0], (rot1[1], rot1[2]))
                 current_net.wirelength += len1
+                start_l = getattr(current_net.NetPort1, "routing_layer", None) or 0
+                current_net.layer_wirelengths[start_l] = (
+                    current_net.layer_wirelengths.get(start_l, 0.0) + len1
+                )
             except Exception as e:
                 warn_msg = (
                     f"[3D Router WARNING] Failed to connect start access waveguide "
@@ -761,6 +798,10 @@ class DrGridRoute(object):
                 if rot2 is not None:
                     ref2.rotate(rot2[0], (rot2[1], rot2[2]))
                 current_net.wirelength += len2
+                end_l = getattr(current_net.NetPort2, "routing_layer", None) or 0
+                current_net.layer_wirelengths[end_l] = (
+                    current_net.layer_wirelengths.get(end_l, 0.0) + len2
+                )
             except Exception as e:
                 warn_msg = (
                     f"[3D Router WARNING] Failed to connect end access waveguide "
@@ -1038,12 +1079,7 @@ class DrGridRoute(object):
                     device_loss += output_device_loss
 
                 via_count = getattr(current_net, "via_num", 0)
-                insertion_loss = (
-                    current_net.wirelength * propagation_loss
-                    + current_net.bending * bending_loss
-                    + current_net.crossing_num * crossing_loss
-                    + via_count * via_loss
-                ) + device_loss
+                insertion_loss = self._compute_net_routing_loss(current_net) + device_loss
                 DRV += current_net.vionets
                 print(
                     f"Net: {net_name}, WL: {current_net.wirelength:.3f} um, Accumulated bend: {current_net.bending:.1f}, Crossing: {current_net.crossing_num}, Vias: {via_count}, insertion loss: {insertion_loss:.3f}, DRV: {current_net.vionets}"
@@ -1085,12 +1121,7 @@ class DrGridRoute(object):
             for net_name, current_net in dbNets.items():
                 i += 1
                 via_count = getattr(current_net, "via_num", 0)
-                insertion_loss = (
-                    current_net.wirelength * propagation_loss
-                    + current_net.bending * bending_loss
-                    + current_net.crossing_num * crossing_loss
-                    + via_count * via_loss
-                )
+                insertion_loss = self._compute_net_routing_loss(current_net)
                 DRV += current_net.vionets
                 print(
                     f"Net: {net_name}, WL: {current_net.wirelength:.3f} um, Accumulated bend: {current_net.bending:.1f}, Crossing: {current_net.crossing_num}, Vias: {via_count}, insertion loss: {insertion_loss:.3f}, DRV: {current_net.vionets}"

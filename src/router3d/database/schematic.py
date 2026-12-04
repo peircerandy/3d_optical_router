@@ -205,6 +205,8 @@ class Nets(BaseModel):
     bending: float = 0
     crossing_num: int = 0
     via_num: int = 0
+    layer_wirelengths: Dict[int, float] = Field(default_factory=dict)
+    layer_bendings: Dict[int, float] = Field(default_factory=dict)
 
     settings: Optional[Dict[str, Any]] = Field(
         None, description="Settings for the component"
@@ -232,6 +234,9 @@ class Nets(BaseModel):
         self.wirelength = 0
         self.bending = 0
         self.crossing_num = 0
+        self.via_num = 0
+        self.layer_wirelengths = {}
+        self.layer_bendings = {}
         self.vionets = 0
         self.vioNets = set()
 

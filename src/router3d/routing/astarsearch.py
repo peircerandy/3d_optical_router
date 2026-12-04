@@ -790,6 +790,8 @@ class AstarSearch:
 
         total_length = 0.0
         total_bending = 0.0
+        layer_wirelengths = {}
+        layer_bendings = {}
         all_segments = []
         rect_union = (set(), set(), set(), set(), set())
 
@@ -825,14 +827,19 @@ class AstarSearch:
                         alignment=False,
                     )
                     sub_route = gf.path.extrude(P, width=layer_w, layer=gds_layer)
-                    total_length += P.length()
+                    seg_len = P.length()
+                    total_length += seg_len
                     total_bending += acc_bend
+                    layer_wirelengths[layer] = layer_wirelengths.get(layer, 0.0) + seg_len
+                    layer_bendings[layer] = layer_bendings.get(layer, 0.0) + acc_bend
                     all_segments.extend(segments.tolist())
                 except Exception:
                     try:
                         P = gf.Path(sub_pts_arr)
                         sub_route = gf.path.extrude(P, width=layer_w, layer=gds_layer)
-                        total_length += P.length()
+                        seg_len = P.length()
+                        total_length += seg_len
+                        layer_wirelengths[layer] = layer_wirelengths.get(layer, 0.0) + seg_len
                         all_segments.extend(sub_pts_arr.tolist())
                     except Exception:
                         sub_route = None
@@ -873,6 +880,8 @@ class AstarSearch:
         self._net.via_num = len(transitions)
         self._net.wirelength = total_length
         self._net.bending = total_bending
+        self._net.layer_wirelengths = layer_wirelengths
+        self._net.layer_bendings = layer_bendings
         self._net.origin_path = origin_path
         self._net.crossing_nets = self._crossing_nets
         self._net.crossing_num = len(self._crossing_nets)
@@ -1114,7 +1123,7 @@ class AstarSearch:
 
                     if nb_type in {"straight_0", "straight_45"}:
                         neighbor.straightCount = current_node.straightCount + 1
-                    elif nb_type in {"bend_45_1", "bend_45_2"}:
+                    elif nb_type in {"bend_45_1", "bend_45_2", "bend_90"}:
                         neighbor.straightCount = 0
 
                     neighbor.costG = costG
@@ -1130,7 +1139,29 @@ class AstarSearch:
         nextStep = self.nextSteps.get(layer, self.nextSteps[0])[orientation]
         end_node = self.endNode.pos
         th = self.connect_th
+        parent_ori = (
+            currentNode.parent.pos[2] if currentNode.parent is not None else None
+        )
+        is_feedforward = (
+            abs(self.start_port.orientation - self.end_port.orientation) == 180
+        )
         for step in nextStep:
+            next_ori = step[2]
+            # Prune immediate hairpin U-turns (two consecutive turns summing to 180 deg)
+            if (
+                parent_ori is not None
+                and parent_ori != orientation
+                and (next_ori - parent_ori) % 360 == 180
+            ):
+                continue
+            # On feed-forward nets (facing ports) in strict DRC, prune reverse headings
+            if (
+                self._bStrictDRC
+                and is_feedforward
+                and next_ori == self.end_port.orientation
+            ):
+                continue
+
             enable_prediction = True
             neighbor_position = (currentX + step[0], currentY + step[1], step[2], layer)
             dis = manhattanDH(currentNode.pos, end_node)
