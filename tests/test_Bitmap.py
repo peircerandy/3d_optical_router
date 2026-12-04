@@ -12,13 +12,15 @@ class TestBitmap(unittest.TestCase):
         self.assertEqual(bitmap_test.bitMap.shape[2], 2)
 
     def test_initMap_marks_blockage(self):
-        bitmap = Bitmap(die_size=((0, 0), (10, 10)))
+        bitmap = Bitmap(die_size=((0, 0), (10, 10)), layers=3)
         blockage = SimpleNamespace(bbox=(3, 3, 5, 5), instanceName="block-1")
         
         bitmap.initMap([blockage])
 
         self.assertEqual(bitmap[2, 2].type, "blk")
         self.assertEqual(bitmap[6, 6].blkID, "block-1")
+        for layer in range(bitmap.layers):
+            self.assertEqual(bitmap[2, 2, layer].type, "blk")
         self.assertEqual(bitmap[1, 1].type, "empty")
 
     def test_initPorts_marks_and_records_port_grids(self):

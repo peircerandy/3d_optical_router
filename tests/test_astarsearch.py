@@ -17,6 +17,7 @@ def make_search():
     search = AstarSearch.__new__(AstarSearch)
     search.access_points = {(3, 4)}
     search.layers = {0: {}, 1: {}}
+    search.transitions = {}
     search.nextSteps = {0: {0: []}, 1: {0: []}}
     search.endNode = GridAstarNode(pos=(3, 4, 180, 0))
     search.connect_th = 1
@@ -25,6 +26,9 @@ def make_search():
     search.vAllNodesMap = {}
     search._bStrictDRC = True
     search._net = SimpleNamespace(netName="net-1")
+    search.start_port = SimpleNamespace(orientation=0)
+    search.end_port = SimpleNamespace(orientation=180)
+    search._drcmgr = SimpleNamespace(checkTaperClearance=Mock(return_value=True))
     return search
 
 
@@ -102,7 +106,7 @@ class AStarSearchTests(unittest.TestCase):
 
     def test_find_neighbors_adds_in_bounds_transition_to_other_layer(self):
         search = make_search()
-        current = GridAstarNode(pos=(5, 5, 0, 0), neighbors={})
+        current = GridAstarNode(pos=(5, 5, 0, 0), neighbors={}, straight_count=2)
 
         search.findNeighbors(current)
 
@@ -114,11 +118,23 @@ class AStarSearchTests(unittest.TestCase):
 
     def test_find_neighbors_omits_transition_outside_routing_bounds(self):
         search = make_search()
-        current = GridAstarNode(pos=(9, 5, 0, 0), neighbors={})
+        current = GridAstarNode(pos=(9, 5, 0, 0), neighbors={}, straight_count=2)
 
         search.findNeighbors(current)
 
         self.assertEqual(current.neighbors, {})
+
+    def test_find_neighbors_skips_transition_blocked_on_either_layer(self):
+        search = make_search()
+        search._drcmgr.checkTaperClearance.return_value = False
+        current = GridAstarNode(pos=(5, 5, 0, 0), neighbors={}, straight_count=2)
+
+        search.findNeighbors(current)
+
+        self.assertEqual(current.neighbors, {})
+        search._drcmgr.checkTaperClearance.assert_called_once()
+        args, kwargs = search._drcmgr.checkTaperClearance.call_args
+        self.assertEqual(args[3], (0, 1))
 
     def test_better_route_updates_node_cost(self):
         search = make_search()

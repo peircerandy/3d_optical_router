@@ -1570,6 +1570,40 @@ class DrcManager(object):
             case _:  # waveguide or compound
                 return (True, ans.type, ans.netID[0])
 
+    def checkTaperClearance(
+        self, start, end, width, layers, check_net=None, overlap=0.0
+    ):
+        width = float(width)
+        overlap = float(overlap)
+        if width <= 0 or overlap < 0:
+            raise ValueError("Taper width must be positive and overlap non-negative")
+
+        start_x = (start[0] + 0.5) * self.resolution
+        start_y = (start[1] + 0.5) * self.resolution
+        end_x = (end[0] + 0.5) * self.resolution
+        end_y = (end[1] + 0.5) * self.resolution
+        margin = width / 2 + overlap
+        xmin = math.floor((min(start_x, end_x) - margin) / self.resolution)
+        xmax = math.floor((max(start_x, end_x) + margin) / self.resolution)
+        ymin = math.floor((min(start_y, end_y) - margin) / self.resolution)
+        ymax = math.floor((max(start_y, end_y) + margin) / self.resolution)
+
+        for layer in layers:
+            layer = int(layer)
+            if not 0 <= layer < self.layers:
+                return False
+            for x in range(xmin, xmax + 1):
+                for y in range(ymin, ymax + 1):
+                    if not (0 <= x < self.width and 0 <= y < self.height):
+                        return False
+                    node = self._bitmap.bitMap[x, y, layer]
+                    if node.type == "empty":
+                        continue
+                    if node.type == "port" and node.blkID == check_net:
+                        continue
+                    return False
+        return True
+
     def crossing_check(self, host_net, slave_net, straight_count, manhattan=True):
         if manhattan:
             straight_length = straight_count * self.resolution

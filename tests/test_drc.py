@@ -213,6 +213,26 @@ class TestDrcManager(unittest.TestCase):
         self.assertEqual(manager.bitMap[3, 2, 1].type, 1)
         self.assertEqual(net.rwguide, {(3, 2, 1)})
 
+    def test_updateBitmap_accepts_rectangles_grouped_by_layer(self):
+        manager = make_manager(
+            layers={
+                0: {"gds_layer": [1, 0]},
+                1: {"gds_layer": [2, 0]},
+            }
+        )
+        net = SimpleNamespace(rwguide=set())
+        manager._cirdb.dbNets = {"net-1": net}
+        layer_rectangles = {
+            0: ([], [(3, 2)], [], [], []),
+            1: ([(3, 2)], [], [], [], []),
+        }
+
+        manager.updateBitmap(layer_rectangles, "net-1")
+
+        self.assertEqual(manager.bitMap[3, 2, 0].type, 90)
+        self.assertEqual(manager.bitMap[3, 2, 1].type, 1)
+        self.assertEqual(net.rwguide, {(3, 2, 0), (3, 2, 1)})
+
     def test_crossing_check_converts_grid_length_to_physical_length(self):
         manager = make_manager()
 
@@ -362,6 +382,33 @@ class TestDrcManager(unittest.TestCase):
             manager.checkSingleNode((2, 1, 0, 1)),
             (True, "port", "net-2"),
         )
+
+    def test_checkTaperClearance_rejects_obstacles_on_either_layer(self):
+        manager = make_manager(
+            layers={
+                0: {"gds_layer": [1, 0]},
+                1: {"gds_layer": [2, 0]},
+            }
+        )
+        self.assertTrue(
+            manager.checkTaperClearance((2, 2), (6, 2), 2, (0, 1), "net-1")
+        )
+
+        for blocked_layer in (0, 1):
+            with self.subTest(blocked_layer=blocked_layer):
+                manager = make_manager(
+                    layers={
+                        0: {"gds_layer": [1, 0]},
+                        1: {"gds_layer": [2, 0]},
+                    }
+                )
+                manager.bitMap[4, 2, blocked_layer].update("blk", "block-1")
+
+                self.assertFalse(
+                    manager.checkTaperClearance(
+                        (2, 2), (6, 2), 2, (0, 1), "net-1"
+                    )
+                )
 
     def test_componentDRC_ignores_its_own_blockage_and_port(self):
         rectangles = ([(2, 2)], [], [], [], [])

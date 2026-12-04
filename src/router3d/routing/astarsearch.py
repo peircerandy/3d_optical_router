@@ -1324,6 +1324,39 @@ class AstarSearch:
                             and via_pos[1] > routing_bound[0][1]
                             and via_pos[1] < routing_bound[1][1]
                         ):
+                            transition_key = f"{layer}-{target_z}"
+                            reverse_key = f"{target_z}-{layer}"
+                            transition_config = self.transitions.get(
+                                transition_key, self.transitions.get(reverse_key, {})
+                            )
+                            from_layer_config = self.layers.get(layer, {})
+                            to_layer_config = self.layers.get(target_z, {})
+                            from_width = float(
+                                from_layer_config.get("waveguide_width", 0.5)
+                            )
+                            to_width = float(
+                                to_layer_config.get("waveguide_width", 0.8)
+                            )
+                            overlap = float(
+                                transition_config.get(
+                                    "overlap",
+                                    min(0.1, 0.25 * min(from_width, to_width)),
+                                )
+                            )
+                            taper_width = max(
+                                float(transition_config.get("taper_width", 2.0)),
+                                from_width,
+                                to_width,
+                            )
+                            if not self._drcmgr.checkTaperClearance(
+                                (currentX, currentY),
+                                via_pos[:2],
+                                taper_width,
+                                (layer, target_z),
+                                self._net.netName,
+                                overlap=overlap,
+                            ):
+                                continue
                             tmp_via = self.vAllNodesMap.get(via_pos, None)
                             if tmp_via is None:
                                 tmp_via = self.vAllNodesMap[via_pos] = GridAstarNode(

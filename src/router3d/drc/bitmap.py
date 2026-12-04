@@ -124,12 +124,14 @@ class Bitmap:
             xmax = int(abs(blk.bbox[2] + self._distance) / self._resolution)
             ymin = int(abs(blk.bbox[1] - self._distance) / self._resolution)
             ymax = int(abs(blk.bbox[3] + self._distance) / self._resolution)
+            xmin = max(xmin, 0)
+            xmax = min(xmax, self.width - 1)
+            ymin = max(ymin, 0)
+            ymax = min(ymax, self.height - 1)
             for x in range(xmin, xmax + 1):
                 for y in range(ymin, ymax + 1):
-                    try:
-                        self[x, y].update("blk", blk.instanceName)
-                    except:
-                        pass
+                    for layer in range(self.layers):
+                        self[x, y, layer].update("blk", blk.instanceName)
 
     def initPorts(self, dbNets, port_length=5):
         orientations = {
