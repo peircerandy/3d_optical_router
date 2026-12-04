@@ -413,6 +413,34 @@ class DrGridRoute(object):
     def eval_net(self, net):
         return self._compute_net_routing_loss(net)
 
+    def _waveguide_layer_properties(self, current_net):
+        routing_layer = getattr(current_net.NetPort1, "routing_layer", None)
+        if routing_layer is None:
+            origin_path = getattr(current_net, "origin_path", [])
+            if origin_path and len(origin_path[0]) > 3:
+                routing_layer = origin_path[0][3]
+        routing_layer = int(routing_layer or 0)
+
+        layers = self._config.dr.get("layers", {}) or {}
+        layer_info = layers.get(routing_layer, layers.get(str(routing_layer), {}))
+        gds_layer = layer_info.get("gds_layer", [routing_layer + 1, 0])
+        if isinstance(gds_layer, (int, np.integer)):
+            gds_layer = (int(gds_layer), 0)
+        else:
+            gds_layer = tuple(int(value) for value in gds_layer)
+            if len(gds_layer) == 1:
+                gds_layer = (gds_layer[0], 0)
+        if len(gds_layer) != 2:
+            raise ValueError(
+                f"Expected a GDS layer pair for routing layer {routing_layer}, "
+                f"got {gds_layer!r}"
+            )
+
+        waveguide_width = float(
+            layer_info.get("waveguide_width", getattr(current_net, "width", 0.5))
+        )
+        return gds_layer, waveguide_width
+
     def registar_net(self, cur_net):
         if self._config.show_temp:
             for comp in cur_net.wg_component:
@@ -484,6 +512,9 @@ class DrGridRoute(object):
             crossing_number = path_count - 1
             current_net.crossing_num += crossing_number
             current_net.wirelength = 0
+            gds_layer, waveguide_width = self._waveguide_layer_properties(
+                current_net
+            )
             for i, path in enumerate(current_net.routed_path):
                 P, _, _ = smooth(
                     points=path[0],
@@ -492,7 +523,9 @@ class DrGridRoute(object):
                     # bend=gf.path.arc,
                     use_eff=True,
                 )
-                route = gf.path.extrude(P, width=0.5, layer=(1, 0))
+                route = gf.path.extrude(
+                    P, width=waveguide_width, layer=gds_layer
+                )
                 # Rotate the accessing waveguide
 
                 def generate_accessing_waveguide(route, path, index, access_waveguide):
@@ -525,15 +558,15 @@ class DrGridRoute(object):
                                 name="o1",
                                 orientation=0,
                                 center=(x1, y1),
-                                width=0.5,
-                                layer=1,
+                                width=waveguide_width,
+                                layer=gds_layer,
                             )
                             port2 = gf.Port(
                                 name="o2",
                                 orientation=180,
                                 center=(x1 + dist, y1),
-                                width=0.5,
-                                layer=1,
+                                width=waveguide_width,
+                                layer=gds_layer,
                             )
                             # generate fake component
                             #
@@ -552,15 +585,15 @@ class DrGridRoute(object):
                                 name="o1",
                                 orientation=180,
                                 center=(x1, y1),
-                                width=0.5,
-                                layer=1,
+                                width=waveguide_width,
+                                layer=gds_layer,
                             )
                             port2 = gf.Port(
                                 name="o2",
                                 orientation=0,
                                 center=(x1 - dist, y1),
-                                width=0.5,
-                                layer=1,
+                                width=waveguide_width,
+                                layer=gds_layer,
                             )
                             waveguide_length = route_bundle_sbend(
                                 access_waveguide,
@@ -577,15 +610,15 @@ class DrGridRoute(object):
                                 name="o1",
                                 orientation=180,
                                 center=(x1, y1),
-                                width=0.5,
-                                layer=1,
+                                width=waveguide_width,
+                                layer=gds_layer,
                             )
                             port2 = gf.Port(
                                 name="o2",
                                 orientation=0,
                                 center=(x1 - dist, y1),
-                                width=0.5,
-                                layer=1,
+                                width=waveguide_width,
+                                layer=gds_layer,
                             )
                             waveguide_length = route_bundle_sbend(
                                 access_waveguide,
@@ -602,15 +635,15 @@ class DrGridRoute(object):
                                 name="o1",
                                 orientation=0,
                                 center=(x1, y1),
-                                width=0.5,
-                                layer=1,
+                                width=waveguide_width,
+                                layer=gds_layer,
                             )
                             port2 = gf.Port(
                                 name="o2",
                                 orientation=180,
                                 center=(x1 + dist, y1),
-                                width=0.5,
-                                layer=1,
+                                width=waveguide_width,
+                                layer=gds_layer,
                             )
                             waveguide_length = route_bundle_sbend(
                                 access_waveguide,
@@ -900,6 +933,9 @@ class DrGridRoute(object):
             crossing_number = max(0, path_count - 1)
             current_net.crossing_num = crossing_number
             current_net.wirelength = 0
+            gds_layer, waveguide_width = self._waveguide_layer_properties(
+                current_net
+            )
             for i, path in enumerate(current_net.routed_path):
                 P, _, _ = smooth(
                     points=path[0],
@@ -908,7 +944,9 @@ class DrGridRoute(object):
                     # bend=gf.path.arc,
                     use_eff=True,
                 )
-                route = gf.path.extrude(P, width=0.5, layer=(1, 0))
+                route = gf.path.extrude(
+                    P, width=waveguide_width, layer=gds_layer
+                )
 
                 def generate_accessing_waveguide(route, path, index, access_waveguide):
                     port1 = path[index]
@@ -940,15 +978,15 @@ class DrGridRoute(object):
                                 name="o1",
                                 orientation=0,
                                 center=(x1, y1),
-                                width=0.5,
-                                layer=1,
+                                width=waveguide_width,
+                                layer=gds_layer,
                             )
                             port2 = gf.Port(
                                 name="o2",
                                 orientation=180,
                                 center=(x1 + dist, y1),
-                                width=0.5,
-                                layer=1,
+                                width=waveguide_width,
+                                layer=gds_layer,
                             )
                             # generate fake component
                             waveguide_length = route_bundle_sbend(
@@ -966,15 +1004,15 @@ class DrGridRoute(object):
                                 name="o1",
                                 orientation=180,
                                 center=(x1, y1),
-                                width=0.5,
-                                layer=1,
+                                width=waveguide_width,
+                                layer=gds_layer,
                             )
                             port2 = gf.Port(
                                 name="o2",
                                 orientation=0,
                                 center=(x1 - dist, y1),
-                                width=0.5,
-                                layer=1,
+                                width=waveguide_width,
+                                layer=gds_layer,
                             )
                             waveguide_length = route_bundle_sbend(
                                 access_waveguide,
@@ -991,15 +1029,15 @@ class DrGridRoute(object):
                                 name="o1",
                                 orientation=180,
                                 center=(x1, y1),
-                                width=0.5,
-                                layer=1,
+                                width=waveguide_width,
+                                layer=gds_layer,
                             )
                             port2 = gf.Port(
                                 name="o2",
                                 orientation=0,
                                 center=(x1 - dist, y1),
-                                width=0.5,
-                                layer=1,
+                                width=waveguide_width,
+                                layer=gds_layer,
                             )
                             waveguide_length = route_bundle_sbend(
                                 access_waveguide,
@@ -1016,16 +1054,16 @@ class DrGridRoute(object):
                                 name="o1",
                                 orientation=0,
                                 center=(x1, y1),
-                                width=0.5,
-                                layer=1,
+                                width=waveguide_width,
+                                layer=gds_layer,
                                 # cross_section="xs"
                             )
                             port2 = gf.Port(
                                 name="o2",
                                 orientation=180,
                                 center=(x1 + dist, y1),
-                                width=0.5,
-                                layer=1,
+                                width=waveguide_width,
+                                layer=gds_layer,
                                 # cross_section="xs"
                             )
                             waveguide_length = route_bundle_sbend(

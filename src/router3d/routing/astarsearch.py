@@ -770,6 +770,25 @@ class AstarSearch:
         )
         return c, length
 
+    def _routing_layer_properties(self, routing_layer):
+        layer_info = self.layers.get(
+            routing_layer, self.layers.get(str(routing_layer), {})
+        )
+        gds_layer = layer_info.get("gds_layer", [routing_layer + 1, 0])
+        if isinstance(gds_layer, (int, np.integer)):
+            gds_layer = (int(gds_layer), 0)
+        else:
+            gds_layer = tuple(int(value) for value in gds_layer)
+            if len(gds_layer) == 1:
+                gds_layer = (gds_layer[0], 0)
+        if len(gds_layer) != 2:
+            raise ValueError(
+                f"Expected a GDS layer pair for routing layer {routing_layer}, "
+                f"got {gds_layer!r}"
+            )
+        waveguide_width = float(layer_info.get("waveguide_width", 0.5))
+        return gds_layer, waveguide_width
+
     def _hard_connection_3d(self, currentNode, path, origin_path, violatedNets, radius=5):
         """Partitions multi-tier paths into per-layer subpaths and adiabatic couplers."""
         subpaths = []
@@ -800,9 +819,7 @@ class AstarSearch:
             sub_pts = self._process_bend(sub_nodes)
             sub_pts_arr = np.array(sub_pts)[:, 0:2] * res + res / 2
             layer_radius = self.bend_radii.get(layer, radius)
-            layer_info = self.layers.get(layer, {})
-            layer_w = float(layer_info.get("waveguide_width", 0.5))
-            gds_layer = tuple(layer_info.get("gds_layer", [layer + 1, 0]))
+            gds_layer, layer_w = self._routing_layer_properties(layer)
             # Parametric S-bend clearance from layer bend radius & grid quantization (no new config key)
             sbend_runway = max(2.0 * layer_radius, 2.5 * math.sqrt(layer_radius * res))
 
@@ -964,22 +981,24 @@ class AstarSearch:
 
             """can change the orther
             """
-            # only support 0.5 width cross section now
-            route = gf.path.extrude(P, width=0.5, layer=(1, 0))  ### To be continued
+            routing_layer = origin_path[0][3] if len(origin_path[0]) > 3 else 0
+            gds_layer, waveguide_width = self._routing_layer_properties(
+                routing_layer
+            )
+            route = gf.path.extrude(
+                P, width=waveguide_width, layer=gds_layer
+            )
 
             rect_route = self.fast_split_polygon_to_rectangles(
                 route, self._drcmgr.resolution
             )
             # save result into net and update the bitmap
             if self.resolution == 1:
-                expanded_route = gf.path.extrude(P, width=2, layer=(1, 0))
+                expanded_route = gf.path.extrude(P, width=2, layer=gds_layer)
                 expanded_rect_route = self.fast_split_polygon_to_rectangles(
                     expanded_route, self._drcmgr.resolution
                 )
                 rect_union = self.sets_union(expanded_rect_route, rect_route)
-                routing_layer = (
-                    origin_path[0][3] if len(origin_path[0]) > 3 else 0
-                )
                 self._drcmgr.updateBitmap(
                     rect_route, self._net.netName, routing_layer=routing_layer
                 )
@@ -1039,13 +1058,23 @@ class AstarSearch:
         if (
             self._net.distance["Euler"] < 10
             and abs(self.startNode[0].pos[2] - self.endNode.pos[2]) == 180
-            and self.startNode[0].route_layer == self.endNode.route_layer
+            and self.startNode[0].layer == self.endNode.layer
         ):
+            routing_layer = self.startNode[0].layer
+            gds_layer, waveguide_width = self._routing_layer_properties(
+                routing_layer
+            )
+            cross_section = gf.cross_section.strip(
+                width=waveguide_width,
+                layer=gds_layer,
+                radius=self.bend_radii.get(routing_layer, self._config.dr.bend_radius),
+            )
             access_waveguide = gf.Component()
             waveguide_length = route_bundle_sbend(
                 access_waveguide,
                 [self.start_port.gf_port],
                 [self.end_port.gf_port],
+                cross_section=cross_section,
             )
             self._net.wirelength += waveguide_length
             self._net.wg_component.append(access_waveguide)

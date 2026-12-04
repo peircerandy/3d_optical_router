@@ -43,7 +43,14 @@ def route_bundle_sbend(
         ysize = -dx * math.sin(theta) + dy * math.cos(theta)
         if xsize <= 0:
             raise ValueError(f"Non-positive sbend longitudinal span: xsize={xsize:.3f}")
-        bend = gf.get_component(bend_s, size=(xsize, ysize), **kwargs)
+        component_kwargs = dict(kwargs)
+        if component_kwargs.get("cross_section") is None:
+            component_kwargs["cross_section"] = gf.cross_section.strip(
+                width=p1.dwidth, layer=p1.layer
+            )
+        bend = gf.get_component(
+            bend_s, size=(xsize, ysize), **component_kwargs
+        )
         sbend = component << bend
         sbend.connect("o1", p1)
         return bend.info.model_extra.get("length", 0)
