@@ -1,71 +1,93 @@
+# ==============================================================================
+# Router3D Default Configuration
+# ==============================================================================
+# Copy and edit this file to customize layer stacks, materials, loss weights,
+# bend radii, or transition geometries. Any key can also be overridden from the
+# CLI via dotted flags (e.g. --dr.maxIteration=15 --run.output_layout_gds_path=out.gds).
+
 run:
-  random_state: 42
-  output_layout_gds_path: "output/router3d_result.gds"
+  random_state: 42                                 # RNG seed for deterministic routing
+  output_layout_gds_path: "output/router3d_result.gds"  # Exported multi-tier GDSII path
 
 dr:
-  router: GridRoute
-  maxIteration: 10
-  
-  net_order: "topo"   # topo, naive
-  group: True
-  enable_45_neighbor: True
-  ripup_times: 10
+  router: GridRoute                                # Detailed router engine ("GridRoute")
+  maxIteration: 10                                 # Max Negotiated Rip-Up & Reroute (NRR) iterations
 
-  grid_resolution: 2  # um (pitch / spacing S_gap >= 1.5 - 2.0 um)
-  bend_radius: 5.0    # default / fallback radius (um)
-  net_bound_scale_factor: 1.5
-  net_default_bound: 100
+  net_order: "topo"                                # Net ordering strategy: "topo" (topological) or "naive"
+  group: True                                      # Group parallel/bundled nets during routing order
+  enable_45_neighbor: True                         # Allow 45-degree diagonal waveguide segments
+  ripup_times: 10                                  # Max rip-up passes before terminating NRR
+
+  grid_resolution: 2                               # Spatial grid pitch in um (spacing S_gap >= 1.5-2.0 um)
+  bend_radius: 5.0                                 # Global fallback bend radius in um (overridden per layer)
+  net_bound_scale_factor: 1.5                      # Bounding-box scale factor around each net's endpoints
+  net_default_bound: 100                           # Minimum routing bounding margin in grid cells
+
+  # Optional A* Search Tuning (uncomment to override built-in defaults)
+  # heuristic_weight: 1.5                          # Weighted A* heuristic inflation (1.0=exact, >1.0=faster; default: 1.5)
+  # max_explore: null                              # Max A* node expansions per net (null=unlimited; default: null)
+
+  # Optional Legacy Single-Layer Loss Fallbacks (only used if `layers:` is omitted)
+  # loss_propagation: 1.5                          # Fallback propagation loss in dB/cm (default: 1.5)
+  # loss_bending: 0.03                             # Fallback bend loss in dB/90-deg (default: 0.03)
+  # loss_crossing: 0.18                            # Fallback crossing loss in dB (default: 0.18)
 
   # ============================================================================
   # Multi-Tier Optical Layer Stack (General to N layers & materials)
+  # Add layers 2, 3, ... with matching entries under `transitions:` as needed.
   # ============================================================================
   layers:
     0:
-      name: "Si"
-      material: "Silicon"
-      gds_layer: [1, 0]
-      loss_propagation: 1.5   # dB/cm (Sacher et al.)
-      loss_bending: 0.03      # dB per 90-deg bend (Cherchi et al.)
-      bend_radius: 5.0        # um minimum bend radius (Euler Reff = 5.4 um)
-      waveguide_width: 0.5    # um single-mode width @ 1550 nm
-      loss_crossing: 0.18     # dB per in-plane crossing (Zhou et al.)
-      allow_crossings: true   # Planar crossings permitted on active tier
+      name: "Si"                                   # Human-readable layer name
+      material: "Silicon"                          # Material ("Silicon"/"Si" uses SLAB150 in crossings by default)
+      gds_layer: [1, 0]                            # GDSII [layer, datatype] pair
+      loss_propagation: 1.5                        # Propagation loss in dB/cm (Sacher et al.)
+      loss_bending: 0.03                           # Bend loss in dB per 90-deg bend (Cherchi et al.)
+      bend_radius: 5.0                             # Minimum Euler bend radius in um (Reff = 5.4 um)
+      waveguide_width: 0.5                         # Single-mode waveguide width in um @ 1550 nm
+      loss_crossing: 0.18                          # In-plane MMI crossing loss in dB (Zhou et al.)
+      allow_crossings: true                        # Permit in-plane crossings on this tier
+      # crossing_slab_layer: [2, 0]                # Optional custom GDS [layer, datatype] for crossing slab body
 
     1:
-      name: "SiN"
-      material: "Silicon Nitride"
-      gds_layer: [4, 0]
-      loss_propagation: 0.15  # dB/cm (Xia et al.)
-      loss_bending: 0.01      # dB per 90-deg bend
-      bend_radius: 25.0       # um minimum bend radius
-      waveguide_width: 0.8    # um single-mode width @ 1550 nm
-      loss_crossing: 0.35     # dB per crossing (if ever enabled)
-      allow_crossings: false  # Overpass routing tier (zero crossing degradation)
+      name: "SiN"                                  # Human-readable layer name
+      material: "Silicon Nitride"                  # Non-Si material (uses gds_layer for crossing slab if enabled)
+      gds_layer: [4, 0]                            # GDSII [layer, datatype] pair
+      loss_propagation: 0.15                       # Propagation loss in dB/cm (Xia et al.)
+      loss_bending: 0.01                           # Bend loss in dB per 90-deg bend
+      bend_radius: 25.0                            # Minimum Euler bend radius in um
+      waveguide_width: 0.8                         # Single-mode waveguide width in um @ 1550 nm
+      loss_crossing: 0.35                          # In-plane crossing loss in dB (if allow_crossings is true)
+      allow_crossings: false                       # Overpass routing tier (zero crossing degradation)
+      # crossing_slab_layer: [4, 0]                # Optional custom GDS [layer, datatype] for crossing slab body
 
   # ============================================================================
-  # Inter-Tier Transitions (Couplers / 3D Vias between adjacent tiers)
+  # Inter-Tier Transitions (Adiabatic Couplers / 3D Vias between tiers)
+  # Keys use "<from_layer>-<to_layer>" (e.g. "0-1", "1-2").
   # ============================================================================
   transitions:
     "0-1":
-      name: "Si_to_SiN_adiabatic"
-      type: "procedural"      # "procedural" (default) or "pdk"
-      pdk_cell: null          # e.g. "ubcpdk.components.adiabatic_coupler" or "gdsfactory.components.taper"
-      loss_taper: 0.08        # dB per transition (Li et al.)
-      taper_length: 55.0      # um length along waveguide vector (Li et al.)
-      taper_width: 2.0        # um transverse width
-      tip_width_from: 0.15    # um tip width on origin tier
-      tip_width_to: 0.15      # um tip width on destination tier
-      # overlap: 0.1          # optional um straight-stub overlap at taper ends (default: min(0.1, 0.25 * min(w_from, w_to)))
-      via_layer: [3, 0]       # GDS layer for via keep-out / transition marker
-      bidirectional: true
+      name: "Si_to_SiN_adiabatic"                  # Transition identifier
+      type: "procedural"                           # "procedural" (built-in taper) or "pdk"
+      pdk_cell: null                               # Optional PDK cell spec when type=="pdk" (e.g. "ubcpdk.components.adiabatic_coupler")
+      loss_taper: 0.08                             # Insertion loss in dB per transition (Li et al.)
+      taper_length: 55.0                           # Coupler length along waveguide axis in um (Li et al.)
+      taper_width: 2.0                             # Transverse keep-out width on both tiers in um
+      tip_width_from: 0.15                         # Taper tip width on origin tier in um
+      tip_width_to: 0.15                           # Taper tip width on destination tier in um
+      # overlap: 0.1                               # Optional straight-stub overlap at taper ends in um (default: min(0.1, 0.25*min(w_from, w_to)))
+      via_layer: [3, 0]                            # GDSII [layer, datatype] for via keep-out / transition marker
+      bidirectional: true                          # Allow transitions in both directions (0->1 and 1->0)
 
   # ============================================================================
   # NRR Congestion & Rip-Up Costs (Calibrated in physical dB equivalents)
   # ============================================================================
-  loss_congestion: 1.0        # dB equivalent penalty for routing through congested cells
-  historyCost: 2.0            # dB added to history map per rip-up collision
+  loss_congestion: 1.0                             # dB-equivalent penalty for routing near congested cells
+  historyCost: 2.0                                 # dB-equivalent history cost added per rip-up collision
 
-# Evaluation and backwards-compatibility aliases for unmodified drgridroute.py
-il_cross: 0.18                # dB per crossing (Zhou et al. LiDAR paper calibrated)
-show_temp: False
-eval: "comp"                  # noc, comp
+# ==============================================================================
+# Evaluation & Visualization Options
+# ==============================================================================
+il_cross: 0.18                                     # Global crossing loss alias in dB for evaluation reporting
+show_temp: False                                   # Stream intermediate layouts to KLayout via klive
+eval: "comp"                                       # Evaluation mode: "comp" (computing fabric) or "noc" (optical NoC)

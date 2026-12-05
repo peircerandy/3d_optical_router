@@ -221,8 +221,7 @@ Covers 3D `Bitmap` indexing/occupancy (`tests/test_Bitmap.py`), layer-aware `Drc
 │   ├── post_layout_verify.py              # Independent KLayout GDS DRC & loss verifier
 │   └── sax_interconnect_sim.py            # SAX S-parameter simulator & INTERCONNECT .spi export
 ├── docs/
-│   ├── PHYSICAL_LOSS_SPEC.md              # Literature-calibrated Si/SiN physical loss spec
-│   └── PARTNER_GUIDE.md                   # Engineering architecture & roadmap notes
+│   └── PHYSICAL_LOSS_SPEC.md              # Literature-calibrated Si/SiN physical loss spec
 ├── output/benchmarks/
 │   ├── comparison_results.csv             # Latest 3-way benchmark results table
 │   ├── comparison_summary.md              # Formatted Markdown summary & deltas
