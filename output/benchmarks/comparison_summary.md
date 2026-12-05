@@ -14,6 +14,7 @@ Comparing **GDSFactory Naive 2D** (`route_single`, unbuffered crossings & no obs
 | `clements_8x8` | 3D Router (Ours) | OK | 79/79 | 0 | 16 | 21323.2 | 16.613 | 0 | 10.39 |
 | `multiportmmi_8x8` | GDSFactory 2D | OK | 111/111 | 3 | 0 | 26635.6 | 10.141 | 101 (78/20) | 0.76 |
 | `multiportmmi_8x8` | LiDAR 2D | OK | 111/111 | 33 | 0 | 24021.3 | 12.181 | 0 | 204.05 |
+| `multiportmmi_8x8` | 3D Router (Ours) | TIMEOUT | - | - | - | - | - | - | - |
 | `multiportmmi_16x16` | GDSFactory 2D | OK | 223/223 | 17 | 0 | 101364.6 | 12.111 | 445 (374/54) | 1.36 |
 
 ## Key Deltas (3D Router vs. Baselines)
