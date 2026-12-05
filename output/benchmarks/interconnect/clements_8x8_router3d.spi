@@ -1,0 +1,163 @@
+* Post-Layout 3D Optical Router SPICE Netlist for Lumerical INTERCONNECT
+* Circuit: clements_8x8_router3d
+* Generated from GDS polygon extraction (Si + SiN + adiabatic tapers + MMI crossings)
+
+.subckt clements_8x8_router3d
+* --- Photonic Devices ---
+X_gc1 gc1_o1 grating_coupler_elliptical_lumerical insertion_loss_dB=2.000
+X_fanout_yb_0_0 fanout_yb_0_0_o1 fanout_yb_0_0_o2 fanout_yb_0_0_o3 mmi1x2 insertion_loss_dB=0.300
+X_fanout_yb_1_0 fanout_yb_1_0_o1 fanout_yb_1_0_o2 fanout_yb_1_0_o3 mmi1x2 insertion_loss_dB=0.300
+X_fanout_yb_1_1 fanout_yb_1_1_o1 fanout_yb_1_1_o2 fanout_yb_1_1_o3 mmi1x2 insertion_loss_dB=0.300
+X_fanout_yb_2_0 fanout_yb_2_0_o1 fanout_yb_2_0_o2 fanout_yb_2_0_o3 mmi1x2 insertion_loss_dB=0.300
+X_fanout_yb_2_1 fanout_yb_2_1_o1 fanout_yb_2_1_o2 fanout_yb_2_1_o3 mmi1x2 insertion_loss_dB=0.300
+X_fanout_yb_2_2 fanout_yb_2_2_o1 fanout_yb_2_2_o2 fanout_yb_2_2_o3 mmi1x2 insertion_loss_dB=0.300
+X_fanout_yb_2_3 fanout_yb_2_3_o1 fanout_yb_2_3_o2 fanout_yb_2_3_o3 mmi1x2 insertion_loss_dB=0.300
+X_mod_mzi1x2_0 mod_mzi1x2_0_o1 mod_mzi1x2_0_o2 mzi insertion_loss_dB=1.200
+X_mod_mzi1x2_1 mod_mzi1x2_1_o1 mod_mzi1x2_1_o2 mzi insertion_loss_dB=1.200
+X_mod_mzi1x2_2 mod_mzi1x2_2_o1 mod_mzi1x2_2_o2 mzi insertion_loss_dB=1.200
+X_mod_mzi1x2_3 mod_mzi1x2_3_o1 mod_mzi1x2_3_o2 mzi insertion_loss_dB=1.200
+X_mod_mzi1x2_4 mod_mzi1x2_4_o1 mod_mzi1x2_4_o2 mzi insertion_loss_dB=1.200
+X_mod_mzi1x2_5 mod_mzi1x2_5_o1 mod_mzi1x2_5_o2 mzi insertion_loss_dB=1.200
+X_mod_mzi1x2_6 mod_mzi1x2_6_o1 mod_mzi1x2_6_o2 mzi insertion_loss_dB=1.200
+X_mod_mzi1x2_7 mod_mzi1x2_7_o1 mod_mzi1x2_7_o2 mzi insertion_loss_dB=1.200
+X_mzi_array_0_mzi_0 mzi_array_0_mzi_0_o1 mzi_array_0_mzi_0_o2 mzi_array_0_mzi_0_o3 mzi_array_0_mzi_0_o4 mzi insertion_loss_dB=1.200
+X_mzi_array_0_mzi_1 mzi_array_0_mzi_1_o1 mzi_array_0_mzi_1_o2 mzi_array_0_mzi_1_o3 mzi_array_0_mzi_1_o4 mzi insertion_loss_dB=1.200
+X_mzi_array_0_mzi_2 mzi_array_0_mzi_2_o1 mzi_array_0_mzi_2_o2 mzi_array_0_mzi_2_o3 mzi_array_0_mzi_2_o4 mzi insertion_loss_dB=1.200
+X_mzi_array_0_mzi_3 mzi_array_0_mzi_3_o1 mzi_array_0_mzi_3_o2 mzi_array_0_mzi_3_o3 mzi_array_0_mzi_3_o4 mzi insertion_loss_dB=1.200
+X_mzi_array_1_mzi_0 mzi_array_1_mzi_0_o1 mzi_array_1_mzi_0_o2 mzi_array_1_mzi_0_o3 mzi_array_1_mzi_0_o4 mzi insertion_loss_dB=1.200
+X_mzi_array_1_mzi_1 mzi_array_1_mzi_1_o1 mzi_array_1_mzi_1_o2 mzi_array_1_mzi_1_o3 mzi_array_1_mzi_1_o4 mzi insertion_loss_dB=1.200
+X_mzi_array_1_mzi_2 mzi_array_1_mzi_2_o1 mzi_array_1_mzi_2_o2 mzi_array_1_mzi_2_o3 mzi_array_1_mzi_2_o4 mzi insertion_loss_dB=1.200
+X_mzi_array_2_mzi_0 mzi_array_2_mzi_0_o1 mzi_array_2_mzi_0_o2 mzi_array_2_mzi_0_o3 mzi_array_2_mzi_0_o4 mzi insertion_loss_dB=1.200
+X_mzi_array_2_mzi_1 mzi_array_2_mzi_1_o1 mzi_array_2_mzi_1_o2 mzi_array_2_mzi_1_o3 mzi_array_2_mzi_1_o4 mzi insertion_loss_dB=1.200
+X_mzi_array_2_mzi_2 mzi_array_2_mzi_2_o1 mzi_array_2_mzi_2_o2 mzi_array_2_mzi_2_o3 mzi_array_2_mzi_2_o4 mzi insertion_loss_dB=1.200
+X_mzi_array_2_mzi_3 mzi_array_2_mzi_3_o1 mzi_array_2_mzi_3_o2 mzi_array_2_mzi_3_o3 mzi_array_2_mzi_3_o4 mzi insertion_loss_dB=1.200
+X_mzi_array_3_mzi_0 mzi_array_3_mzi_0_o1 mzi_array_3_mzi_0_o2 mzi_array_3_mzi_0_o3 mzi_array_3_mzi_0_o4 mzi insertion_loss_dB=1.200
+X_mzi_array_3_mzi_1 mzi_array_3_mzi_1_o1 mzi_array_3_mzi_1_o2 mzi_array_3_mzi_1_o3 mzi_array_3_mzi_1_o4 mzi insertion_loss_dB=1.200
+X_mzi_array_3_mzi_2 mzi_array_3_mzi_2_o1 mzi_array_3_mzi_2_o2 mzi_array_3_mzi_2_o3 mzi_array_3_mzi_2_o4 mzi insertion_loss_dB=1.200
+X_mzi_array_4_mzi_0 mzi_array_4_mzi_0_o1 mzi_array_4_mzi_0_o2 mzi_array_4_mzi_0_o3 mzi_array_4_mzi_0_o4 mzi insertion_loss_dB=1.200
+X_mzi_array_4_mzi_1 mzi_array_4_mzi_1_o1 mzi_array_4_mzi_1_o2 mzi_array_4_mzi_1_o3 mzi_array_4_mzi_1_o4 mzi insertion_loss_dB=1.200
+X_mzi_array_4_mzi_2 mzi_array_4_mzi_2_o1 mzi_array_4_mzi_2_o2 mzi_array_4_mzi_2_o3 mzi_array_4_mzi_2_o4 mzi insertion_loss_dB=1.200
+X_mzi_array_4_mzi_3 mzi_array_4_mzi_3_o1 mzi_array_4_mzi_3_o2 mzi_array_4_mzi_3_o3 mzi_array_4_mzi_3_o4 mzi insertion_loss_dB=1.200
+X_mzi_array_5_mzi_0 mzi_array_5_mzi_0_o1 mzi_array_5_mzi_0_o2 mzi_array_5_mzi_0_o3 mzi_array_5_mzi_0_o4 mzi insertion_loss_dB=1.200
+X_mzi_array_5_mzi_1 mzi_array_5_mzi_1_o1 mzi_array_5_mzi_1_o2 mzi_array_5_mzi_1_o3 mzi_array_5_mzi_1_o4 mzi insertion_loss_dB=1.200
+X_mzi_array_5_mzi_2 mzi_array_5_mzi_2_o1 mzi_array_5_mzi_2_o2 mzi_array_5_mzi_2_o3 mzi_array_5_mzi_2_o4 mzi insertion_loss_dB=1.200
+X_mzi_array_6_mzi_0 mzi_array_6_mzi_0_o1 mzi_array_6_mzi_0_o2 mzi_array_6_mzi_0_o3 mzi_array_6_mzi_0_o4 mzi insertion_loss_dB=1.200
+X_mzi_array_6_mzi_1 mzi_array_6_mzi_1_o1 mzi_array_6_mzi_1_o2 mzi_array_6_mzi_1_o3 mzi_array_6_mzi_1_o4 mzi insertion_loss_dB=1.200
+X_mzi_array_6_mzi_2 mzi_array_6_mzi_2_o1 mzi_array_6_mzi_2_o2 mzi_array_6_mzi_2_o3 mzi_array_6_mzi_2_o4 mzi insertion_loss_dB=1.200
+X_mzi_array_6_mzi_3 mzi_array_6_mzi_3_o1 mzi_array_6_mzi_3_o2 mzi_array_6_mzi_3_o3 mzi_array_6_mzi_3_o4 mzi insertion_loss_dB=1.200
+X_mzi_array_7_mzi_0 mzi_array_7_mzi_0_o1 mzi_array_7_mzi_0_o2 mzi_array_7_mzi_0_o3 mzi_array_7_mzi_0_o4 mzi insertion_loss_dB=1.200
+X_mzi_array_7_mzi_1 mzi_array_7_mzi_1_o1 mzi_array_7_mzi_1_o2 mzi_array_7_mzi_1_o3 mzi_array_7_mzi_1_o4 mzi insertion_loss_dB=1.200
+X_mzi_array_7_mzi_2 mzi_array_7_mzi_2_o1 mzi_array_7_mzi_2_o2 mzi_array_7_mzi_2_o3 mzi_array_7_mzi_2_o4 mzi insertion_loss_dB=1.200
+X_gc_array_out_gc_0 gc_array_out_gc_0_o1 grating_coupler_elliptical_lumerical insertion_loss_dB=2.000
+X_gc_array_out_gc_1 gc_array_out_gc_1_o1 grating_coupler_elliptical_lumerical insertion_loss_dB=2.000
+X_gc_array_out_gc_2 gc_array_out_gc_2_o1 grating_coupler_elliptical_lumerical insertion_loss_dB=2.000
+X_gc_array_out_gc_3 gc_array_out_gc_3_o1 grating_coupler_elliptical_lumerical insertion_loss_dB=2.000
+X_gc_array_out_gc_4 gc_array_out_gc_4_o1 grating_coupler_elliptical_lumerical insertion_loss_dB=2.000
+X_gc_array_out_gc_5 gc_array_out_gc_5_o1 grating_coupler_elliptical_lumerical insertion_loss_dB=2.000
+X_gc_array_out_gc_6 gc_array_out_gc_6_o1 grating_coupler_elliptical_lumerical insertion_loss_dB=2.000
+X_gc_array_out_gc_7 gc_array_out_gc_7_o1 grating_coupler_elliptical_lumerical insertion_loss_dB=2.000
+
+* --- Post-Layout Extracted Routed Interconnects ---
+O_ATT_n_0 fanout_yb_0_0_o3 fanout_yb_1_0_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_1 fanout_yb_0_0_o2 fanout_yb_1_1_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_2 fanout_yb_1_0_o3 fanout_yb_2_0_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_3 fanout_yb_1_0_o2 fanout_yb_2_1_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_4 fanout_yb_1_1_o3 fanout_yb_2_2_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_5 fanout_yb_1_1_o2 fanout_yb_2_3_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_6 gc1_o1 fanout_yb_0_0_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_7 fanout_yb_2_0_o3 mod_mzi1x2_0_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_8 fanout_yb_2_0_o2 mod_mzi1x2_1_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_9 fanout_yb_2_1_o3 mod_mzi1x2_2_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_WG_SI_n_10 fanout_yb_2_1_o2 n_10_mid_si O_WG_SI length=95.108e-6 loss=150.00 neff=2.40 ng=4.20
+O_ATT_n_10 n_10_mid_si mod_mzi1x2_3_o1 O_ATTENUATOR loss_dB=0.0305 vias=0 crossings=0
+O_ATT_n_11 fanout_yb_2_2_o3 mod_mzi1x2_4_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_12 fanout_yb_2_2_o2 mod_mzi1x2_5_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_13 fanout_yb_2_3_o3 mod_mzi1x2_6_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_14 fanout_yb_2_3_o2 mod_mzi1x2_7_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_15 mod_mzi1x2_0_o2 mzi_array_0_mzi_0_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_16 mod_mzi1x2_1_o2 mzi_array_0_mzi_0_o2 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_17 mod_mzi1x2_2_o2 mzi_array_0_mzi_1_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_18 mod_mzi1x2_3_o2 mzi_array_0_mzi_1_o2 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_19 mod_mzi1x2_4_o2 mzi_array_0_mzi_2_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_WG_SI_n_20 mod_mzi1x2_5_o2 n_20_mid_si O_WG_SI length=191.219e-6 loss=150.00 neff=2.40 ng=4.20
+O_ATT_n_20 n_20_mid_si mzi_array_0_mzi_2_o2 O_ATTENUATOR loss_dB=0.0304 vias=0 crossings=0
+O_ATT_n_21 mod_mzi1x2_6_o2 mzi_array_0_mzi_3_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_22 mod_mzi1x2_7_o2 mzi_array_0_mzi_3_o2 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_23 mzi_array_0_mzi_0_o3 mzi_array_1_mzi_0_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_24 mzi_array_0_mzi_1_o4 mzi_array_1_mzi_0_o2 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_25 mzi_array_0_mzi_1_o3 mzi_array_1_mzi_1_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_26 mzi_array_0_mzi_2_o4 mzi_array_1_mzi_1_o2 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_27 mzi_array_0_mzi_2_o3 mzi_array_1_mzi_2_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_28 mzi_array_0_mzi_3_o4 mzi_array_1_mzi_2_o2 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_29 mzi_array_0_mzi_0_o4 mzi_array_2_mzi_0_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_WG_SI_n_30 mzi_array_1_mzi_0_o4 n_30_mid_si O_WG_SI length=151.734e-6 loss=150.00 neff=2.40 ng=4.20
+O_ATT_n_30 n_30_mid_si mzi_array_2_mzi_0_o2 O_ATTENUATOR loss_dB=0.0457 vias=0 crossings=0
+O_ATT_n_31 mzi_array_1_mzi_0_o3 mzi_array_2_mzi_1_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_32 mzi_array_1_mzi_1_o4 mzi_array_2_mzi_1_o2 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_33 mzi_array_1_mzi_1_o3 mzi_array_2_mzi_2_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_34 mzi_array_1_mzi_2_o4 mzi_array_2_mzi_2_o2 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_35 mzi_array_1_mzi_2_o3 mzi_array_2_mzi_3_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_36 mzi_array_0_mzi_3_o3 mzi_array_2_mzi_3_o2 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_37 mzi_array_2_mzi_0_o3 mzi_array_3_mzi_0_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_38 mzi_array_2_mzi_1_o4 mzi_array_3_mzi_0_o2 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_39 mzi_array_2_mzi_1_o3 mzi_array_3_mzi_1_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_WG_SI_n_40 mzi_array_2_mzi_2_o4 n_40_mid_si O_WG_SI length=153.851e-6 loss=150.00 neff=2.40 ng=4.20
+O_ATT_n_40 n_40_mid_si mzi_array_3_mzi_1_o2 O_ATTENUATOR loss_dB=0.0631 vias=0 crossings=0
+O_ATT_n_41 mzi_array_2_mzi_2_o3 mzi_array_3_mzi_2_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_42 mzi_array_2_mzi_3_o4 mzi_array_3_mzi_2_o2 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_43 mzi_array_2_mzi_0_o4 mzi_array_4_mzi_0_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_44 mzi_array_3_mzi_0_o4 mzi_array_4_mzi_0_o2 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_45 mzi_array_3_mzi_0_o3 mzi_array_4_mzi_1_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_46 mzi_array_3_mzi_1_o4 mzi_array_4_mzi_1_o2 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_47 mzi_array_3_mzi_1_o3 mzi_array_4_mzi_2_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_48 mzi_array_3_mzi_2_o4 mzi_array_4_mzi_2_o2 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_49 mzi_array_3_mzi_2_o3 mzi_array_4_mzi_3_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_WG_SI_n_50 mzi_array_2_mzi_3_o3 n_50_mid_si O_WG_SI length=191.219e-6 loss=150.00 neff=2.40 ng=4.20
+O_ATT_n_50 n_50_mid_si mzi_array_4_mzi_3_o2 O_ATTENUATOR loss_dB=0.0304 vias=0 crossings=0
+O_ATT_n_51 mzi_array_4_mzi_0_o3 mzi_array_5_mzi_0_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_52 mzi_array_4_mzi_1_o4 mzi_array_5_mzi_0_o2 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_53 mzi_array_4_mzi_1_o3 mzi_array_5_mzi_1_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_54 mzi_array_4_mzi_2_o4 mzi_array_5_mzi_1_o2 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_55 mzi_array_4_mzi_2_o3 mzi_array_5_mzi_2_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_56 mzi_array_4_mzi_3_o4 mzi_array_5_mzi_2_o2 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_57 mzi_array_4_mzi_0_o4 mzi_array_6_mzi_0_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_58 mzi_array_5_mzi_0_o4 mzi_array_6_mzi_0_o2 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_59 mzi_array_5_mzi_0_o3 mzi_array_6_mzi_1_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_WG_SI_n_60 mzi_array_5_mzi_1_o4 n_60_mid_si O_WG_SI length=78.070e-6 loss=150.00 neff=2.40 ng=4.20
+O_ATT_n_60 n_60_mid_si mzi_array_6_mzi_1_o2 O_ATTENUATOR loss_dB=0.0314 vias=0 crossings=0
+O_ATT_n_61 mzi_array_5_mzi_1_o3 mzi_array_6_mzi_2_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_62 mzi_array_5_mzi_2_o4 mzi_array_6_mzi_2_o2 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_63 mzi_array_5_mzi_2_o3 mzi_array_6_mzi_3_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_64 mzi_array_4_mzi_3_o3 mzi_array_6_mzi_3_o2 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_65 mzi_array_6_mzi_0_o3 mzi_array_7_mzi_0_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_66 mzi_array_6_mzi_1_o4 mzi_array_7_mzi_0_o2 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_67 mzi_array_6_mzi_1_o3 mzi_array_7_mzi_1_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_68 mzi_array_6_mzi_2_o4 mzi_array_7_mzi_1_o2 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_69 mzi_array_6_mzi_2_o3 mzi_array_7_mzi_2_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_WG_SI_n_70 mzi_array_6_mzi_3_o4 n_70_mid_si O_WG_SI length=225.303e-6 loss=150.00 neff=2.40 ng=4.20
+O_ATT_n_70 n_70_mid_si mzi_array_7_mzi_2_o2 O_ATTENUATOR loss_dB=0.0601 vias=0 crossings=0
+O_WG_SI_n_71 mzi_array_6_mzi_0_o4 n_71_mid_si O_WG_SI length=336.384e-6 loss=150.00 neff=2.40 ng=4.20
+O_WG_SIN_n_71 n_71_mid_si n_71_mid_sin O_WG_SIN length=1218.000e-6 loss=15.00 neff=1.65 ng=2.05
+O_ATT_n_71 n_71_mid_sin gc_array_out_gc_0_o1 O_ATTENUATOR loss_dB=0.2376 vias=2 crossings=0
+O_WG_SI_n_72 mzi_array_7_mzi_0_o4 n_72_mid_si O_WG_SI length=258.584e-6 loss=150.00 neff=2.40 ng=4.20
+O_WG_SIN_n_72 n_72_mid_si n_72_mid_sin O_WG_SIN length=904.000e-6 loss=15.00 neff=1.65 ng=2.05
+O_ATT_n_72 n_72_mid_sin gc_array_out_gc_1_o1 O_ATTENUATOR loss_dB=0.2380 vias=2 crossings=0
+O_WG_SI_n_73 mzi_array_7_mzi_0_o3 n_73_mid_si O_WG_SI length=166.805e-6 loss=150.00 neff=2.40 ng=4.20
+O_WG_SIN_n_73 n_73_mid_si n_73_mid_sin O_WG_SIN length=956.000e-6 loss=15.00 neff=1.65 ng=2.05
+O_ATT_n_73 n_73_mid_sin gc_array_out_gc_2_o1 O_ATTENUATOR loss_dB=0.2398 vias=2 crossings=0
+O_WG_SI_n_74 mzi_array_7_mzi_1_o4 n_74_mid_si O_WG_SI length=104.984e-6 loss=150.00 neff=2.40 ng=4.20
+O_WG_SIN_n_74 n_74_mid_si n_74_mid_sin O_WG_SIN length=1016.000e-6 loss=15.00 neff=1.65 ng=2.05
+O_ATT_n_74 n_74_mid_sin gc_array_out_gc_3_o1 O_ATTENUATOR loss_dB=0.2380 vias=2 crossings=0
+O_WG_SI_n_75 mzi_array_7_mzi_1_o3 n_75_mid_si O_WG_SI length=247.974e-6 loss=150.00 neff=2.40 ng=4.20
+O_WG_SIN_n_75 n_75_mid_si n_75_mid_sin O_WG_SIN length=872.000e-6 loss=15.00 neff=1.65 ng=2.05
+O_ATT_n_75 n_75_mid_sin gc_array_out_gc_4_o1 O_ATTENUATOR loss_dB=0.2027 vias=2 crossings=0
+O_WG_SI_n_76 mzi_array_7_mzi_2_o4 n_76_mid_si O_WG_SI length=105.473e-6 loss=150.00 neff=2.40 ng=4.20
+O_WG_SIN_n_76 n_76_mid_si n_76_mid_sin O_WG_SIN length=1016.000e-6 loss=15.00 neff=1.65 ng=2.05
+O_ATT_n_76 n_76_mid_sin gc_array_out_gc_5_o1 O_ATTENUATOR loss_dB=0.2009 vias=2 crossings=0
+O_WG_SI_n_77 mzi_array_7_mzi_2_o3 n_77_mid_si O_WG_SI length=317.374e-6 loss=150.00 neff=2.40 ng=4.20
+O_WG_SIN_n_77 n_77_mid_si n_77_mid_sin O_WG_SIN length=844.000e-6 loss=15.00 neff=1.65 ng=2.05
+O_ATT_n_77 n_77_mid_sin gc_array_out_gc_6_o1 O_ATTENUATOR loss_dB=0.2027 vias=2 crossings=0
+O_WG_SI_n_78 mzi_array_6_mzi_3_o3 n_78_mid_si O_WG_SI length=313.131e-6 loss=150.00 neff=2.40 ng=4.20
+O_WG_SIN_n_78 n_78_mid_si n_78_mid_sin O_WG_SIN length=1240.000e-6 loss=15.00 neff=1.65 ng=2.05
+O_ATT_n_78 n_78_mid_sin gc_array_out_gc_7_o1 O_ATTENUATOR loss_dB=0.2061 vias=2 crossings=0
+.ends clements_8x8_router3d

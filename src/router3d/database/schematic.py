@@ -175,6 +175,7 @@ class Nets(BaseModel):
     wg_component: list = []
     rwguide: set = set()  # bitmap nodes' index
     routed_path: list = []
+    subpath_records: list = []
     origin_path: list = []
     rect_route: Any = []
 
@@ -223,6 +224,7 @@ class Nets(BaseModel):
         self.wg_component.clear()
         self.rwguide.clear()
         self.routed_path.clear()
+        self.subpath_records.clear()
         self.bending = 0
         for net_name in self.crossing_nets:
             net = cirdb.dbNets[net_name]

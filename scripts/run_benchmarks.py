@@ -80,6 +80,12 @@ CSV_COLUMNS = [
     "drv",
     "wg_overlaps",
     "device_overlaps",
+    "post_drc_total",
+    "post_sin_overlaps",
+    "post_via_disc",
+    "post_gds_wl_um",
+    "post_sin_wl_um",
+    "post_sim_max_il_db",
     "route_time_s",
     "total_time_s",
     "gds_path",
@@ -441,10 +447,11 @@ def _run_subprocess(
     cmd: list[str],
     cwd: Path,
     log_path: Path,
-    timeout: int,
+    timeout: int | None,
 ) -> tuple[int, float, bool, str]:
-    """Execute a subprocess with combined log capture and timeout enforcement."""
+    """Execute a subprocess with combined log capture and optional timeout."""
     log_path.parent.mkdir(parents=True, exist_ok=True)
+    effective_timeout = None if timeout is None or timeout <= 0 else timeout
     t0 = time.perf_counter()
     timed_out = False
     output = ""
@@ -456,7 +463,7 @@ def _run_subprocess(
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
-            timeout=timeout,
+            timeout=effective_timeout,
             check=False,
         )
         returncode = proc.returncode
@@ -503,12 +510,36 @@ def _prepare_benchmark_yml(bench_name: str, bench_yml: Path, out_dir: Path) -> P
     return sanitized_path
 
 
+def _attach_post_layout_metrics(
+    row: dict[str, Any], gds_path: Path, benchmark_yml: Path | None
+) -> None:
+    """Run independent KLayout DRC + physical loss extraction on an exported GDS."""
+    if row.get("status") != "OK" or not gds_path.exists():
+        return
+    try:
+        scripts_dir = str(Path(__file__).resolve().parent)
+        if scripts_dir not in sys.path:
+            sys.path.insert(0, scripts_dir)
+        from post_layout_verify import verify_gds
+
+        v = verify_gds(gds_path, benchmark_yml)
+        if not v.get("error"):
+            row["post_drc_total"] = v["drc_total"]
+            row["post_sin_overlaps"] = v["drc_sin_overlaps"]
+            row["post_via_disc"] = v["drc_via_disconnected"]
+            row["post_gds_wl_um"] = v["gds_total_wl_um"]
+            row["post_sin_wl_um"] = v["gds_sin_wl_um"]
+            row["post_sim_max_il_db"] = v["sim_max_il_db"]
+    except Exception as exc:
+        print(f"[POST-VERIFY WARN] {gds_path.name}: {exc}", flush=True)
+
+
 def run_single(
     bench_name: str,
     bench_yml: Path,
     method: str,
     out_dir: Path,
-    timeout: int,
+    timeout: int | None,
 ) -> dict[str, Any]:
     """Run one (benchmark, method) pair and return a normalized result dict."""
     effective_yml = _prepare_benchmark_yml(bench_name, bench_yml, out_dir)
@@ -535,6 +566,7 @@ def run_single(
             row = json.loads(json_path.read_text())
             row["benchmark"] = bench_name
             row["log_path"] = str(log_path)
+            _attach_post_layout_metrics(row, gds_path, bench_yml)
             return row
         return _empty_row(
             bench_name,
@@ -576,6 +608,7 @@ def run_single(
 
     row = _empty_row(bench_name, method, parsed["status"], elapsed, gds_path, log_path)
     row.update(parsed)
+    _attach_post_layout_metrics(row, gds_path, bench_yml)
     return row
 
 
@@ -604,6 +637,12 @@ def _empty_row(
         "drv": None,
         "wg_overlaps": None,
         "device_overlaps": None,
+        "post_drc_total": None,
+        "post_sin_overlaps": None,
+        "post_via_disc": None,
+        "post_gds_wl_um": None,
+        "post_sin_wl_um": None,
+        "post_sim_max_il_db": None,
         "route_time_s": None,
         "total_time_s": total_time_s,
         "gds_path": str(gds_path),
@@ -636,12 +675,18 @@ def load_existing_csv(csv_path: Path) -> dict[tuple[str, str], dict[str, Any]]:
         "drv",
         "wg_overlaps",
         "device_overlaps",
+        "post_drc_total",
+        "post_sin_overlaps",
+        "post_via_disc",
     }
     float_cols = {
         "total_wl_um",
         "total_bend_deg",
         "crit_wl_um",
         "max_il_db",
+        "post_gds_wl_um",
+        "post_sin_wl_um",
+        "post_sim_max_il_db",
         "route_time_s",
         "total_time_s",
     }
@@ -695,8 +740,8 @@ def write_markdown_summary(rows: list[dict[str, Any]], md_path: Path) -> str:
         "",
         "## Results Table",
         "",
-        "| Benchmark | Method | Status | Nets | Crossings | Vias | Total WL (um) | Max IL (dB) | DRV (WG/Dev Ov) | Route Time (s) |",
-        "| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+        "| Benchmark | Method | Status | Nets | Crossings | Vias | Total WL (um) | GDS WL (um) | Max IL (dB) | Sim Max IL (dB) | Router DRV | Post-Layout DRC | Route Time (s) |",
+        "| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
 
     for bench in benchmarks:
@@ -715,8 +760,9 @@ def write_markdown_summary(rows: list[dict[str, Any]], md_path: Path) -> str:
             lines.append(
                 f"| `{bench}` | {METHOD_LABELS[method]} | {r['status']} | {nets_str} | "
                 f"{_fmt(r.get('total_crossings'), 0)} | {_fmt(r.get('total_vias'), 0)} | "
-                f"{_fmt(r.get('total_wl_um'), 1)} | {_fmt(r.get('max_il_db'), 3)} | "
-                f"{ov_str} | {_fmt(r.get('route_time_s'), 2)} |"
+                f"{_fmt(r.get('total_wl_um'), 1)} | {_fmt(r.get('post_gds_wl_um'), 1)} | "
+                f"{_fmt(r.get('max_il_db'), 3)} | {_fmt(r.get('post_sim_max_il_db'), 3)} | "
+                f"{ov_str} | {_fmt(r.get('post_drc_total'), 0)} | {_fmt(r.get('route_time_s'), 2)} |"
             )
 
     lines.extend(["", "## Key Deltas (3D Router vs. Baselines)", ""])
@@ -764,13 +810,153 @@ def write_markdown_summary(rows: list[dict[str, Any]], md_path: Path) -> str:
     return md_text
 
 
+def _draw_grouped_panel(
+    ax: Any,
+    benchmarks: list[str],
+    by_pair: dict[tuple[str, str], dict[str, Any]],
+    key: str,
+    title: str,
+    scale: float,
+    fmt: str,
+    *,
+    use_log: bool = False,
+) -> None:
+    import numpy as np
+
+    x = np.arange(len(benchmarks))
+    width = 0.26
+    max_val = 0.0
+    min_pos = float("inf")
+    for idx, method in enumerate(DEFAULT_METHODS):
+        vals = []
+        for b in benchmarks:
+            raw = by_pair.get((b, method), {}).get(key)
+            v = float(raw) * scale if raw is not None else 0.0
+            vals.append(v)
+            max_val = max(max_val, v)
+            if v > 0:
+                min_pos = min(min_pos, v)
+
+        offset = (idx - 1) * width
+        bars = ax.bar(
+            x + offset,
+            vals,
+            width=width * 0.92,
+            label=METHOD_LABELS[method],
+            color=METHOD_COLORS[method],
+            edgecolor="#222222",
+            linewidth=0.5,
+        )
+        for bar, b in zip(bars, benchmarks):
+            raw = by_pair.get((b, method), {}).get(key)
+            if raw is None:
+                continue
+            h = bar.get_height()
+            ax.annotate(
+                fmt.format(h),
+                xy=(bar.get_x() + bar.get_width() / 2.0, h),
+                xytext=(0, 3),
+                textcoords="offset points",
+                ha="center",
+                va="bottom",
+                fontsize=7.5,
+                rotation=0,
+            )
+
+    ax.set_title(title, fontsize=11.5, fontweight="bold", pad=10)
+    ax.set_xticks(x)
+    ax.set_xticklabels(benchmarks, rotation=22, ha="right", fontsize=9)
+    ax.grid(axis="y", linestyle="--", alpha=0.35)
+    ax.set_axisbelow(True)
+    if use_log and max_val > 0 and min_pos < float("inf") and max_val / min_pos > 30:
+        ax.set_yscale("log")
+        ax.set_ylim(max(0.1, min_pos * 0.4), max_val * 2.5)
+    elif max_val > 0:
+        ax.set_ylim(0, max_val * 1.20)
+
+
+def _draw_il_verification_panel(
+    ax: Any,
+    benchmarks: list[str],
+    by_pair: dict[tuple[str, str], dict[str, Any]],
+) -> None:
+    """Compare Router-Reported Max IL vs. Independent Post-Layout GDS Simulated Max IL."""
+    import numpy as np
+
+    valid_b = [
+        b
+        for b in benchmarks
+        if by_pair.get((b, "router3d"), {}).get("post_sim_max_il_db") is not None
+        or by_pair.get((b, "lidar2d"), {}).get("post_sim_max_il_db") is not None
+    ]
+    if not valid_b:
+        ax.set_title("Router vs. Post-Layout Sim Max IL (dB)", fontsize=11.5, fontweight="bold")
+        ax.text(0.5, 0.5, "No post-layout IL data", ha="center", va="center")
+        return
+
+    x = np.arange(len(valid_b))
+    width = 0.20
+    series = [
+        ("lidar2d", "max_il_db", "LiDAR 2D (Router)", "#4A7C9B", ""),
+        ("lidar2d", "post_sim_max_il_db", "LiDAR 2D (GDS Sim)", "#9AC1D8", "//"),
+        ("router3d", "max_il_db", "3D Router (Router)", "#2E8B57", ""),
+        ("router3d", "post_sim_max_il_db", "3D Router (GDS Sim)", "#8FD1AA", "//"),
+    ]
+    max_val = 0.0
+    for idx, (method, key, label, color, hatch) in enumerate(series):
+        vals = []
+        for b in valid_b:
+            raw = by_pair.get((b, method), {}).get(key)
+            v = float(raw) if raw is not None else 0.0
+            vals.append(v)
+            max_val = max(max_val, v)
+        offset = (idx - 1.5) * width
+        bars = ax.bar(
+            x + offset,
+            vals,
+            width=width * 0.92,
+            label=label,
+            color=color,
+            hatch=hatch,
+            edgecolor="#222222",
+            linewidth=0.5,
+        )
+        for bar, b in zip(bars, valid_b):
+            raw = by_pair.get((b, method), {}).get(key)
+            if raw is None:
+                continue
+            h = bar.get_height()
+            ax.annotate(
+                f"{h:.1f}",
+                xy=(bar.get_x() + bar.get_width() / 2.0, h),
+                xytext=(0, 3),
+                textcoords="offset points",
+                ha="center",
+                va="bottom",
+                fontsize=7.0,
+            )
+
+    ax.set_title(
+        "Physical Accuracy: Router vs. Post-Layout Sim Max IL (dB)",
+        fontsize=11.0,
+        fontweight="bold",
+        pad=10,
+    )
+    ax.set_xticks(x)
+    ax.set_xticklabels(valid_b, rotation=22, ha="right", fontsize=9)
+    ax.grid(axis="y", linestyle="--", alpha=0.35)
+    ax.set_axisbelow(True)
+    ax.legend(fontsize=7.5, loc="upper left", framealpha=0.9)
+    if max_val > 0:
+        ax.set_ylim(0, max_val * 1.24)
+
+
 def generate_plots(rows: list[dict[str, Any]], plot_path: Path) -> bool:
-    """Create a 2x2 grouped bar comparison chart across benchmarks."""
+    """Create a 2x3 combined comparison chart plus individual PNGs per metric."""
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    import numpy as np
 
     by_pair = {(r["benchmark"], r["method"]): r for r in rows}
     benchmarks: list[str] = []
@@ -789,60 +975,19 @@ def generate_plots(rows: list[dict[str, Any]], plot_path: Path) -> bool:
     if not benchmarks:
         return False
 
-    fig, axes = plt.subplots(2, 2, figsize=(14, 9.5))
-    panels = [
-        (axes[0, 0], "total_crossings", "Unique Waveguide Crossings", 1.0, "{:.0f}"),
-        (axes[0, 1], "max_il_db", "Critical-Path Max Insertion Loss (dB)", 1.0, "{:.2f}"),
-        (axes[1, 0], "total_wl_um", "Total Wirelength (mm)", 1e-3, "{:.1f}"),
-        (axes[1, 1], "route_time_s", "Detailed Routing Runtime (s)", 1.0, "{:.1f}"),
+    grouped_specs = [
+        ("crossings", "total_crossings", "Unique Waveguide Crossings", 1.0, "{:.0f}", False),
+        ("max_il_db", "max_il_db", "Critical-Path Max Insertion Loss (dB)", 1.0, "{:.2f}", False),
+        ("total_wl_mm", "total_wl_um", "Total Wirelength (mm)", 1e-3, "{:.1f}", False),
+        ("route_time_s", "route_time_s", "Detailed Routing Runtime (s)", 1.0, "{:.1f}", True),
+        ("post_drc", "post_drc_total", "Independent Post-Layout DRC Violations", 1.0, "{:.0f}", False),
     ]
 
-    x = np.arange(len(benchmarks))
-    width = 0.26
-
-    for ax, key, title, scale, fmt in panels:
-        max_val = 0.0
-        for idx, method in enumerate(DEFAULT_METHODS):
-            vals = []
-            for b in benchmarks:
-                raw = by_pair.get((b, method), {}).get(key)
-                v = float(raw) * scale if raw is not None else 0.0
-                vals.append(v)
-                max_val = max(max_val, v)
-
-            offset = (idx - 1) * width
-            bars = ax.bar(
-                x + offset,
-                vals,
-                width=width * 0.92,
-                label=METHOD_LABELS[method],
-                color=METHOD_COLORS[method],
-                edgecolor="#222222",
-                linewidth=0.5,
-            )
-            for bar, b in zip(bars, benchmarks):
-                raw = by_pair.get((b, method), {}).get(key)
-                if raw is None:
-                    continue
-                h = bar.get_height()
-                ax.annotate(
-                    fmt.format(h),
-                    xy=(bar.get_x() + bar.get_width() / 2.0, h),
-                    xytext=(0, 3),
-                    textcoords="offset points",
-                    ha="center",
-                    va="bottom",
-                    fontsize=7.5,
-                    rotation=0,
-                )
-
-        ax.set_title(title, fontsize=11.5, fontweight="bold", pad=10)
-        ax.set_xticks(x)
-        ax.set_xticklabels(benchmarks, rotation=22, ha="right", fontsize=9)
-        ax.grid(axis="y", linestyle="--", alpha=0.35)
-        ax.set_axisbelow(True)
-        if max_val > 0:
-            ax.set_ylim(0, max_val * 1.18)
+    fig, axes = plt.subplots(2, 3, figsize=(19, 10.5))
+    flat_axes = [axes[0, 0], axes[0, 1], axes[0, 2], axes[1, 0], axes[1, 1]]
+    for ax, (_, key, title, scale, fmt, use_log) in zip(flat_axes, grouped_specs):
+        _draw_grouped_panel(ax, benchmarks, by_pair, key, title, scale, fmt, use_log=use_log)
+    _draw_il_verification_panel(axes[1, 2], benchmarks, by_pair)
 
     handles, labels = axes[0, 0].get_legend_handles_labels()
     fig.legend(
@@ -851,12 +996,12 @@ def generate_plots(rows: list[dict[str, Any]], plot_path: Path) -> bool:
         loc="upper center",
         ncol=3,
         frameon=True,
-        fontsize=10.5,
+        fontsize=11.0,
         bbox_to_anchor=(0.5, 0.985),
     )
     fig.suptitle(
         "GDSFactory Naive 2D vs. LiDAR 2D vs. Our 3D Multi-Tier Optical Router",
-        fontsize=13.5,
+        fontsize=14.0,
         fontweight="bold",
         y=0.945,
     )
@@ -864,14 +1009,31 @@ def generate_plots(rows: list[dict[str, Any]], plot_path: Path) -> bool:
     plot_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(str(plot_path), dpi=180)
     plt.close(fig)
+
+    # Save each chart individually for flexible presentation/report inclusion
+    indiv_dir = plot_path.parent / "plots"
+    indiv_dir.mkdir(parents=True, exist_ok=True)
+    for slug, key, title, scale, fmt, use_log in grouped_specs:
+        sfig, sax = plt.subplots(figsize=(7.5, 5.2))
+        _draw_grouped_panel(sax, benchmarks, by_pair, key, title, scale, fmt, use_log=use_log)
+        sax.legend(loc="upper left", fontsize=9.0, framealpha=0.9)
+        sfig.tight_layout()
+        sfig.savefig(str(indiv_dir / f"{slug}.png"), dpi=200)
+        plt.close(sfig)
+
+    vfig, vax = plt.subplots(figsize=(8.0, 5.2))
+    _draw_il_verification_panel(vax, benchmarks, by_pair)
+    vfig.tight_layout()
+    vfig.savefig(str(indiv_dir / "il_verification.png"), dpi=200)
+    plt.close(vfig)
     return True
 
 
 def _print_console_table(rows: list[dict[str, Any]]) -> None:
     header = (
-        f"{'Benchmark':<23} {'Method':<11} {'Status':<8} {'Nets':<8} "
-        f"{'Cross':>6} {'Vias':>5} {'TotalWL(um)':>12} {'MaxIL(dB)':>10} "
-        f"{'DRV':>6} {'Time(s)':>8}"
+        f"{'Benchmark':<21} {'Method':<11} {'Status':<7} {'Nets':<8} "
+        f"{'Cross':>5} {'Vias':>4} {'WL(um)':>10} {'GDS_WL':>10} "
+        f"{'MaxIL':>7} {'SimIL':>7} {'DRV':>5} {'PostDRC':>7} {'Time(s)':>8}"
     )
     print("\n" + "=" * len(header))
     print(header)
@@ -883,61 +1045,53 @@ def _print_console_table(rows: list[dict[str, Any]]) -> None:
             else "-"
         )
         print(
-            f"{r['benchmark']:<23} {r['method']:<11} {r['status']:<8} {nets_str:<8} "
-            f"{_fmt(r.get('total_crossings'), 0):>6} {_fmt(r.get('total_vias'), 0):>5} "
-            f"{_fmt(r.get('total_wl_um'), 1):>12} {_fmt(r.get('max_il_db'), 3):>10} "
-            f"{_fmt(r.get('drv'), 0):>6} {_fmt(r.get('route_time_s'), 2):>8}"
+            f"{r['benchmark']:<21} {r['method']:<11} {r['status']:<7} {nets_str:<8} "
+            f"{_fmt(r.get('total_crossings'), 0):>5} {_fmt(r.get('total_vias'), 0):>4} "
+            f"{_fmt(r.get('total_wl_um'), 1):>10} {_fmt(r.get('post_gds_wl_um'), 1):>10} "
+            f"{_fmt(r.get('max_il_db'), 3):>7} {_fmt(r.get('post_sim_max_il_db'), 3):>7} "
+            f"{_fmt(r.get('drv'), 0):>5} {_fmt(r.get('post_drc_total'), 0):>7} "
+            f"{_fmt(r.get('route_time_s'), 2):>8}"
         )
     print("=" * len(header) + "\n", flush=True)
 
 
 def _verify_gds_files(gds_paths: list[Path]) -> int:
-    """Inspect routed GDS layouts for SiN (4,0) overlaps/crossings and anomalies."""
-    import gdsfactory as gf
-    from shapely.geometry import Polygon
+    """Run independent KLayout DRC and physical loss verification on GDS files."""
+    scripts_dir = str(Path(__file__).resolve().parent)
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    from post_layout_verify import verify_gds
 
     exit_code = 0
     for gds_path in gds_paths:
-        if not gds_path.exists():
-            print(f"[VERIFY ERROR] File not found: {gds_path}", flush=True)
+        bench_yml = None
+        for bname, byml in ALL_BENCHMARKS.items():
+            if gds_path.name.startswith(f"{bname}_"):
+                bench_yml = byml
+                break
+        res = verify_gds(gds_path, bench_yml)
+        if res.get("error"):
+            print(f"[VERIFY ERROR] {res['error']}", flush=True)
             exit_code = 1
             continue
-
-        c = gf.import_gds(str(gds_path))
-        c.flatten()
-        polys_by_layer = c.get_polygons_points(by="tuple")
-        sin_arrays = polys_by_layer.get((4, 0), [])
-        via_arrays = polys_by_layer.get((3, 0), [])
-
-        sin_polys = []
-        sin_heights = []
-        for arr in sin_arrays:
-            if len(arr) < 3:
-                continue
-            poly = Polygon(arr)
-            if not poly.is_valid:
-                poly = poly.buffer(0)
-            sin_polys.append(poly)
-            ys = arr[:, 1]
-            sin_heights.append(float(ys.max() - ys.min()))
-
-        sin_overlaps = 0
-        for i in range(len(sin_polys)):
-            for j in range(i + 1, len(sin_polys)):
-                if not sin_polys[i].bounds or not sin_polys[j].bounds:
-                    continue
-                inter = sin_polys[i].intersection(sin_polys[j])
-                if not inter.is_empty and inter.area > 0.01:
-                    sin_overlaps += 1
-
-        max_h = max(sin_heights) if sin_heights else 0.0
+        sim_il = (
+            f"{res['sim_max_il_db']:.3f} dB"
+            if res["sim_max_il_db"] is not None
+            else "n/a"
+        )
         print(
-            f"[VERIFY] {gds_path.name}: SiN_polys={len(sin_polys)}, "
-            f"via_markers={len(via_arrays)}, SiN_overlaps={sin_overlaps}, "
-            f"max_SiN_poly_height={max_h:.2f} um",
+            f"[VERIFY] {res['gds_file']}: "
+            f"PostDRC={res['drc_total']} "
+            f"(Si_sp={res['drc_si_min_space']}, SiN_sp={res['drc_sin_min_space']}, "
+            f"SiN_ov={res['drc_sin_overlaps']}, dev_col={res['drc_wg_dev_collisions']}, "
+            f"via_disc={res['drc_via_disconnected']}) | "
+            f"GDS_WL={res['gds_total_wl_um']:.1f} um "
+            f"(Si={res['gds_si_wl_um']:.1f}, SiN={res['gds_sin_wl_um']:.1f}), "
+            f"vias={res['gds_vias']}, cross={res['gds_crossings']}, "
+            f"Sim_MaxIL={sim_il}",
             flush=True,
         )
-        if sin_overlaps > 0:
+        if res["drc_sin_overlaps"] > 0 or res["drc_via_disconnected"] > 0:
             exit_code = 1
     return exit_code
 
@@ -969,7 +1123,12 @@ def main() -> None:
         "--timeout",
         type=int,
         default=300,
-        help="Timeout in seconds per (benchmark, method) run.",
+        help="Timeout in seconds per (benchmark, method) run (<= 0 disables timeout).",
+    )
+    parser.add_argument(
+        "--no-timeout",
+        action="store_true",
+        help="Disable per-run timeout completely (equivalent to --timeout 0).",
     )
     parser.add_argument(
         "--out-dir",
@@ -993,7 +1152,12 @@ def main() -> None:
         nargs="+",
         type=Path,
         metavar="GDS_PATH",
-        help="Inspect routed GDS files for SiN (4, 0) overlaps and via markers.",
+        help="Inspect routed GDS files for DRC violations and physical loss.",
+    )
+    parser.add_argument(
+        "--plots-only",
+        action="store_true",
+        help="Regenerate Markdown summary and combined/individual plots from existing CSV.",
     )
     args = parser.parse_args()
 
@@ -1015,7 +1179,7 @@ def main() -> None:
         else list((CORE_BENCHMARKS if args.suite == "core" else {**CORE_BENCHMARKS, **LARGE_BENCHMARKS}).keys())
     )
 
-    existing = load_existing_csv(csv_path) if args.resume else {}
+    existing = load_existing_csv(csv_path) if (args.resume or args.plots_only) else {}
     results_map: dict[tuple[str, str], dict[str, Any]] = dict(existing)
 
     def _ordered_rows() -> list[dict[str, Any]]:
@@ -1032,21 +1196,38 @@ def main() -> None:
                 ordered.append(row)
         return ordered
 
+    if args.plots_only:
+        final_rows = _ordered_rows()
+        write_markdown_summary(final_rows, md_path)
+        generate_plots(final_rows, plot_path)
+        _print_console_table(final_rows)
+        print(f"Saved Summary:    {md_path}")
+        print(f"Saved Plots:      {plot_path}")
+        print(f"Individual Plots: {plot_path.parent / 'plots'}")
+        return
+
+    effective_timeout = None if args.no_timeout or args.timeout <= 0 else args.timeout
+    timeout_label = f"{effective_timeout}s" if effective_timeout is not None else "none"
+
     for bench_name in selected_names:
         bench_yml = ALL_BENCHMARKS[bench_name]
         for method in args.methods:
             key = (bench_name, method)
             if args.resume and key in existing and existing[key].get("status") == "OK":
+                row = results_map[key]
+                if row.get("post_drc_total") is None and row.get("gds_path"):
+                    _attach_post_layout_metrics(row, Path(row["gds_path"]), bench_yml)
                 print(f"[SKIP] {bench_name} / {method} already OK in {csv_path}", flush=True)
                 continue
 
-            print(f"[RUN ] {bench_name} / {method} (timeout={args.timeout}s)...", flush=True)
-            row = run_single(bench_name, bench_yml, method, out_dir, args.timeout)
+            print(f"[RUN ] {bench_name} / {method} (timeout={timeout_label})...", flush=True)
+            row = run_single(bench_name, bench_yml, method, out_dir, effective_timeout)
             results_map[key] = row
             print(
                 f"[DONE] {bench_name} / {method} -> status={row['status']}, "
                 f"crossings={row.get('total_crossings')}, vias={row.get('total_vias')}, "
-                f"max_il={row.get('max_il_db')}, time={row.get('route_time_s')}s "
+                f"max_il={row.get('max_il_db')}, sim_il={row.get('post_sim_max_il_db')}, "
+                f"post_drc={row.get('post_drc_total')}, time={row.get('route_time_s')}s "
                 f"(wall {row.get('total_time_s')}s)",
                 flush=True,
             )

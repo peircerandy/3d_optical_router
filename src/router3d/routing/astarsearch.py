@@ -813,6 +813,8 @@ class AstarSearch:
         layer_bendings = {}
         all_segments = []
         layer_rects = {}
+        subpath_records = []
+        prev_coupler_end_port = None
 
         res = self._drcmgr.resolution
         for idx, (layer, sub_nodes) in enumerate(subpaths):
@@ -949,7 +951,30 @@ class AstarSearch:
                             sub_route = None
 
                 if sub_route is not None:
+                    wg_idx = len(self._net.wg_component)
                     self._net.wg_component.append(sub_route)
+                    sub_seg_pts = (
+                        segments.tolist()
+                        if (not used_direct_sbend and "segments" in locals() and segments is not None)
+                        else aligned_pts.tolist()
+                    )
+                    rec_start_port = (
+                        self.start_port.gf_port
+                        if is_first
+                        else prev_coupler_end_port
+                    )
+                    rec_end_port = self.end_port.gf_port if is_last else None
+                    subpath_records.append(
+                        {
+                            "layer": int(layer),
+                            "points": sub_seg_pts,
+                            "start_port": rec_start_port,
+                            "end_port": rec_end_port,
+                            "wg_idx": wg_idx,
+                            "radius": layer_radius,
+                            "split_parts": None,
+                        }
+                    )
                     try:
                         rect_r = self.fast_split_polygon_to_rectangles(sub_route, res)
                         if layer not in layer_rects:
@@ -967,6 +992,9 @@ class AstarSearch:
                     p1_um, p2_um, from_layer=from_l, to_layer=to_l
                 )
                 self._net.wg_component.append(coupler)
+                if subpath_records and subpath_records[-1]["end_port"] is None:
+                    subpath_records[-1]["end_port"] = coupler.ports["o1"]
+                prev_coupler_end_port = coupler.ports["o2"]
                 total_length += c_len
 
                 # Mark 3D via keep-out runway on BOTH origin and destination tiers
@@ -995,6 +1023,7 @@ class AstarSearch:
         self._net.crossing_nets = self._crossing_nets
         self._net.crossing_num = len(self._crossing_nets)
         self._net.rect_route = layer_rects if layer_rects else (set(), set(), set(), set(), set())
+        self._net.subpath_records = subpath_records
         self._net.routed_path = [
             [all_segments, self.start_port.gf_port, self.end_port.gf_port]
         ]
