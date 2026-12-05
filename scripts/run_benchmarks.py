@@ -1159,6 +1159,11 @@ def main() -> None:
         action="store_true",
         help="Regenerate Markdown summary and combined/individual plots from existing CSV.",
     )
+    parser.add_argument(
+        "--reverify",
+        action="store_true",
+        help="Re-run independent post-layout GDS verification on all OK rows in CSV.",
+    )
     args = parser.parse_args()
 
     if args.verify_gds:
@@ -1179,7 +1184,7 @@ def main() -> None:
         else list((CORE_BENCHMARKS if args.suite == "core" else {**CORE_BENCHMARKS, **LARGE_BENCHMARKS}).keys())
     )
 
-    existing = load_existing_csv(csv_path) if (args.resume or args.plots_only) else {}
+    existing = load_existing_csv(csv_path) if (args.resume or args.plots_only or args.reverify) else {}
     results_map: dict[tuple[str, str], dict[str, Any]] = dict(existing)
 
     def _ordered_rows() -> list[dict[str, Any]]:
@@ -1196,11 +1201,19 @@ def main() -> None:
                 ordered.append(row)
         return ordered
 
-    if args.plots_only:
+    if args.plots_only or args.reverify:
+        if args.reverify:
+            for (bname, _method), row in results_map.items():
+                if row.get("status") == "OK" and row.get("gds_path"):
+                    _attach_post_layout_metrics(
+                        row, Path(row["gds_path"]), ALL_BENCHMARKS.get(bname)
+                    )
         final_rows = _ordered_rows()
+        save_csv(final_rows, csv_path)
         write_markdown_summary(final_rows, md_path)
         generate_plots(final_rows, plot_path)
         _print_console_table(final_rows)
+        print(f"Saved CSV:        {csv_path}")
         print(f"Saved Summary:    {md_path}")
         print(f"Saved Plots:      {plot_path}")
         print(f"Individual Plots: {plot_path.parent / 'plots'}")
