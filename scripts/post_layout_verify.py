@@ -77,6 +77,16 @@ def _cell_contains_device(layout: kdb.Layout, cell: kdb.Cell) -> bool:
     return False
 
 
+def _cell_contains_crossing(layout: kdb.Layout, cell: kdb.Cell) -> bool:
+    """Return True if cell or any immediate child cell is a crossing device."""
+    if "crossing" in cell.name.lower():
+        return True
+    for child_idx in cell.each_child_cell():
+        if "crossing" in layout.cell_name(child_idx).lower():
+            return True
+    return False
+
+
 def _classify_top_instances(
     layout: kdb.Layout, top_cell: kdb.Cell
 ) -> tuple[list[tuple[str, kdb.Instance]], list[kdb.Instance], list[kdb.Instance]]:
@@ -87,11 +97,10 @@ def _classify_top_instances(
 
     for inst in top_cell.each_inst():
         cname = layout.cell_name(inst.cell_index)
-        lname = cname.lower()
         m = NET_CELL_RE.match(cname)
         if m:
             net_insts.append((m.group(1), inst))
-        elif "crossing" in lname:
+        elif _cell_contains_crossing(layout, inst.cell):
             crossing_insts.append(inst)
         elif _cell_contains_device(layout, inst.cell):
             device_insts.append(inst)
@@ -307,7 +316,33 @@ def verify_gds(
     per_net_sin_reg: dict[str, kdb.Region] = {}
     per_net_via_reg: dict[str, kdb.Region] = {}
 
-    for net_name, inst in net_insts:
+    # Map GDS cell names (e.g. "n_35_3d", "n_350", "n_351" where LiDAR appends
+    # subpath index i to netName without an underscore) back to canonical net names.
+    known_nets: set[str] = set()
+    if benchmark_yml and benchmark_yml.exists():
+        with open(benchmark_yml) as f:
+            _ydata = yaml.load(f, Loader=yaml.UnsafeLoader) or {}
+        _ynets = _ydata.get("nets", {}) or {}
+        if isinstance(_ynets, dict):
+            known_nets = set(_ynets.keys())
+        else:
+            known_nets = {f"n_{i}" for i in range(len(_ynets))}
+
+    def _canonical_net_name(raw_name: str) -> str:
+        base = raw_name.split("$", 1)[0]
+        if base.endswith("_3d"):
+            return base[:-3]
+        if known_nets:
+            if base in known_nets:
+                return base
+            # LiDAR names 2D subpath i of net "n_k" as "n_k{i}" (e.g., "n_35" + "0" -> "n_350")
+            for cut in (1, 2):
+                if len(base) > cut + 2 and base[:-cut] in known_nets:
+                    return base[:-cut]
+        return base
+
+    for raw_name, inst in net_insts:
+        net_name = _canonical_net_name(raw_name)
         r_si = _region_for_instance(layout, inst, si_idx)
         r_sin = _region_for_instance(layout, inst, sin_idx)
         r_via = _region_for_instance(layout, inst, via_idx)
