@@ -978,7 +978,7 @@ def generate_plots(rows: list[dict[str, Any]], plot_path: Path) -> bool:
     grouped_specs = [
         ("crossings", "total_crossings", "Unique Waveguide Crossings", 1.0, "{:.0f}", False),
         ("max_il_db", "max_il_db", "Critical-Path Max Insertion Loss (dB)", 1.0, "{:.2f}", False),
-        ("total_wl_mm", "total_wl_um", "Total Wirelength (mm)", 1e-3, "{:.1f}", False),
+        ("total_wl_mm", "total_wl_um", "Total Waveguide Length (mm)", 1e-3, "{:.1f}", False),
         ("route_time_s", "route_time_s", "Detailed Routing Runtime (s)", 1.0, "{:.1f}", True),
         ("post_drc", "post_drc_total", "Independent Post-Layout DRC Violations", 1.0, "{:.0f}", False),
     ]
