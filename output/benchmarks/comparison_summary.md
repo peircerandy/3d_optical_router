@@ -23,6 +23,7 @@ Comparing **GDSFactory Naive 2D** (`route_single`, unbuffered crossings & no obs
 | `clements_16x16` | 3D Router (Ours) | OK | 287/287 | 0 | 36 | 60732.8 | 60739.0 | 27.284 | 27.601 | 0 | 0 | 171.74 |
 | `multiportmmi_32x32` | GDSFactory 2D | OK | 447/447 | 34 | 0 | 387705.6 | 273335.4 | 17.087 | 8.650 | 1545 (1393/118) | 1904 | 2.26 |
 | `multiportmmi_32x32` | LiDAR 2D | OK | 447/447 | 121 | 0 | 330798.2 | 330816.4 | 20.240 | 22.643 | 0 | 311 | 4168.40 |
+| `multiportmmi_32x32` | 3D Router (Ours) | OK | 447/447 | 0 | 72 | 333571.2 | 333590.0 | 11.993 | 12.344 | 0 | 22 | 13425.88 |
 
 ## Key Deltas (3D Router vs. Baselines)
 
@@ -30,4 +31,4 @@ Comparing **GDSFactory Naive 2D** (`route_single`, unbuffered crossings & no obs
 - **`multiportmmi_8x8`**: vs. GDSFactory 2D: 3 raw crossings, 78 collinear waveguide overlaps, 20 component collisions; Crossings vs. LiDAR 2D: 33 -> 4 (+87.9%); Max IL: 12.181 -> 10.527 dB (-1.654 dB); Total WL: 24021.3 -> 25689.5 um (+6.9%); Route Time: 137.02s -> 423.66s (3.09x); 3D Vias placed: 28.
 - **`multiportmmi_16x16`**: vs. GDSFactory 2D: 17 raw crossings, 374 collinear waveguide overlaps, 54 component collisions; Crossings vs. LiDAR 2D: 63 -> 0 (+100.0%); Max IL: 15.233 -> 10.924 dB (-4.309 dB); Total WL: 87600.4 -> 89893.5 um (+2.6%); Route Time: 468.38s -> 3914.70s (8.36x); 3D Vias placed: 52.
 - **`clements_16x16`**: vs. GDSFactory 2D: 0 raw crossings, 72 collinear waveguide overlaps, 0 component collisions; Crossings vs. LiDAR 2D: 0 -> 0; Max IL: 26.523 -> 27.284 dB (+0.761 dB); Total WL: 60347.4 -> 60732.8 um (+0.6%); Route Time: 71.31s -> 171.74s (2.41x); 3D Vias placed: 36.
-- **`multiportmmi_32x32`**: vs. GDSFactory 2D: 34 raw crossings, 1393 collinear waveguide overlaps, 118 component collisions.
+- **`multiportmmi_32x32`**: vs. GDSFactory 2D: 34 raw crossings, 1393 collinear waveguide overlaps, 118 component collisions; Crossings vs. LiDAR 2D: 121 -> 0 (+100.0%); Max IL: 20.240 -> 11.993 dB (-8.247 dB); Total WL: 330798.2 -> 333571.2 um (+0.8%); Route Time: 4168.40s -> 13425.88s (3.22x); 3D Vias placed: 72.

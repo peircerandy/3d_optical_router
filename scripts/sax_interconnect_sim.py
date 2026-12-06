@@ -72,10 +72,29 @@ def extract_post_layout_netlist(
         (c.bbox().center().x * dbu, c.bbox().center().y * dbu) for c in crossing_insts
     ]
 
+    known_nets: set[str] = (
+        set(nets.keys())
+        if isinstance(nets, dict)
+        else {f"n_{i}" for i in range(len(nets))}
+    )
+
+    def _canonical_net_name(raw_name: str) -> str:
+        base = raw_name.split("$", 1)[0]
+        if base.endswith("_3d"):
+            return base[:-3]
+        if known_nets:
+            if base in known_nets:
+                return base
+            for cut in (1, 2):
+                if len(base) > cut + 2 and base[:-cut] in known_nets:
+                    return base[:-cut]
+        return base
+
     per_net_si: dict[str, kdb.Region] = {}
     per_net_sin: dict[str, kdb.Region] = {}
     per_net_via: dict[str, kdb.Region] = {}
-    for net_name, inst in net_insts:
+    for raw_name, inst in net_insts:
+        net_name = _canonical_net_name(raw_name)
         per_net_si.setdefault(net_name, kdb.Region()).insert(
             _region_for_instance(layout, inst, si_idx)
         )
@@ -389,19 +408,158 @@ def run_sax_simulation(
         "critical_path_len": len(crit_nodes),
         "il_1550nm_db": round(float(-trans_db[mid_idx]), 3),
         "il_cband_worst_db": round(float(-trans_db.min()), 3),
+        "wls_nm": (wls_np * 1e3).tolist(),
+        "trans_db": trans_db.tolist(),
         "plot_path": str(out_plot) if out_plot else None,
     }
+
+
+def run_batch_sax_plots(csv_path: Path, out_dir: Path) -> int:
+    """Run SAX S-parameter verification across all benchmarks in CSV and generate plots."""
+    import csv
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    from run_benchmarks import ALL_BENCHMARKS
+
+    rows: dict[tuple[str, str], dict[str, Any]] = {}
+    benchmarks: list[str] = []
+    with open(csv_path, newline="") as f:
+        for r in csv.DictReader(f):
+            b, m = r["benchmark"], r["method"]
+            if b not in benchmarks:
+                benchmarks.append(b)
+            rows[(b, m)] = r
+
+    sax_results: dict[tuple[str, str], dict[str, Any]] = {}
+    for b in benchmarks:
+        byml = ALL_BENCHMARKS.get(b)
+        if not byml or not byml.exists():
+            continue
+        for m in ("lidar2d", "router3d"):
+            r = rows.get((b, m))
+            if not r or r.get("status") != "OK" or not r.get("gds_path"):
+                continue
+            gds_p = Path(r["gds_path"])
+            if not gds_p.exists():
+                continue
+            ext = extract_post_layout_netlist(gds_p, byml)
+            res = run_sax_simulation(ext)
+            if not res.get("available"):
+                print(f"[SAX ERROR] {res.get('reason')}", flush=True)
+                return 1
+            sax_results[(b, m)] = res
+            print(
+                f"[SAX] {b:<20} {m:<10} -> Router={float(r['max_il_db']):.3f} dB, "
+                f"SAX_1550nm={res['il_1550nm_db']:.3f} dB, "
+                f"SAX_Cband_worst={res['il_cband_worst_db']:.3f} dB",
+                flush=True,
+            )
+
+    # 1. Bar chart: Router-Reported Max IL vs. SAX 1550 nm S-Parameter Max IL
+    x = np.arange(len(benchmarks))
+    width = 0.20
+    series = [
+        ("lidar2d", "router", "LiDAR 2D (Router)", "#4A7C9B", ""),
+        ("lidar2d", "sax", "LiDAR 2D (SAX S21 @ 1550 nm)", "#9AC1D8", "//"),
+        ("router3d", "router", "3D Router (Router)", "#2E8B57", ""),
+        ("router3d", "sax", "3D Router (SAX S21 @ 1550 nm)", "#8FD1AA", "//"),
+    ]
+    fig, ax = plt.subplots(figsize=(9.0, 5.4))
+    max_val = 0.0
+    for idx, (m, src, label, color, hatch) in enumerate(series):
+        vals = []
+        for b in benchmarks:
+            if src == "router":
+                raw = rows.get((b, m), {}).get("max_il_db")
+                v = float(raw) if raw not in (None, "") else 0.0
+            else:
+                v = float(sax_results.get((b, m), {}).get("il_1550nm_db", 0.0))
+            vals.append(v)
+            max_val = max(max_val, v)
+        offset = (idx - 1.5) * width
+        bars = ax.bar(
+            x + offset,
+            vals,
+            width=width * 0.92,
+            label=label,
+            color=color,
+            hatch=hatch,
+            edgecolor="#222222",
+            linewidth=0.5,
+        )
+        for bar, v in zip(bars, vals):
+            if v <= 0:
+                continue
+            ax.annotate(
+                f"{v:.1f}",
+                xy=(bar.get_x() + bar.get_width() / 2.0, v),
+                xytext=(0, 3),
+                textcoords="offset points",
+                ha="center",
+                va="bottom",
+                fontsize=7.5,
+            )
+    ax.set_title(
+        "Physical Accuracy: Router vs. SAX S-Parameter Max IL @ 1550 nm (dB)",
+        fontsize=11.5,
+        fontweight="bold",
+        pad=10,
+    )
+    ax.set_ylabel("Critical-Path Insertion Loss (dB)", fontsize=10.0)
+    ax.set_xticks(x)
+    ax.set_xticklabels(benchmarks, rotation=20, ha="right", fontsize=9.5)
+    ax.grid(axis="y", linestyle="--", alpha=0.35)
+    ax.set_axisbelow(True)
+    ax.legend(fontsize=8.5, loc="upper left", framealpha=0.92)
+    if max_val > 0:
+        ax.set_ylim(0, max_val * 1.24)
+    fig.tight_layout()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    bar_path = out_dir / "sax_il_verification.png"
+    fig.savefig(str(bar_path), dpi=200)
+    plt.close(fig)
+
+    # 2. C-band spectrum overlay for crossing-heavy MultiportMMI fabrics (2D vs. 3D)
+    mmi_benches = [b for b in ("multiportmmi_8x8", "multiportmmi_16x16", "multiportmmi_32x32") if (b, "router3d") in sax_results]
+    if mmi_benches:
+        sfig, saxes = plt.subplots(1, len(mmi_benches), figsize=(5.2 * len(mmi_benches), 4.4), sharey=True)
+        if len(mmi_benches) == 1:
+            saxes = [saxes]
+        for sax_ax, b in zip(saxes, mmi_benches):
+            r2 = sax_results.get((b, "lidar2d"))
+            r3 = sax_results.get((b, "router3d"))
+            if r2:
+                sax_ax.plot(r2["wls_nm"], r2["trans_db"], label="LiDAR 2D", color="#4A7C9B", linestyle="--", linewidth=2.0)
+            if r3:
+                sax_ax.plot(r3["wls_nm"], r3["trans_db"], label="3D Router (Ours)", color="#2E8B57", linewidth=2.2)
+            sax_ax.set_title(b, fontsize=11.5, fontweight="bold")
+            sax_ax.set_xlabel("Wavelength (nm)", fontsize=10.0)
+            sax_ax.grid(True, linestyle="--", alpha=0.35)
+            sax_ax.legend(fontsize=8.5, loc="lower left")
+        saxes[0].set_ylabel("Critical-Path Transmission |S21|^2 (dB)", fontsize=10.0)
+        sfig.suptitle("Post-Layout SAX C-Band S-Parameter Transmission (LiDAR 2D vs. 3D Router)", fontsize=12.5, fontweight="bold")
+        sfig.tight_layout(rect=(0.0, 0.0, 1.0, 0.94))
+        spec_path = out_dir / "sax_cband_multiportmmi_comparison.png"
+        sfig.savefig(str(spec_path), dpi=200)
+        plt.close(sfig)
+        print(f"Saved SAX Spectrum Plot: {spec_path}", flush=True)
+
+    print(f"Saved SAX Bar Plot:      {bar_path}", flush=True)
+    return 0
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Post-layout SAX S-parameter simulation and Lumerical INTERCONNECT export."
     )
-    parser.add_argument("gds", type=Path, help="Input routed GDS file.")
+    parser.add_argument("gds", nargs="?", type=Path, help="Input routed GDS file.")
     parser.add_argument(
         "--benchmark",
         type=Path,
-        required=True,
+        default=None,
         help="Benchmark YAML netlist file.",
     )
     parser.add_argument(
@@ -416,7 +574,24 @@ def main() -> int:
         default=None,
         help="Optional PNG path to save the SAX C-band transmission spectrum.",
     )
+    parser.add_argument(
+        "--batch-csv",
+        type=Path,
+        default=None,
+        help="Run SAX verification across all benchmarks in a comparison_results.csv and save plots.",
+    )
+    parser.add_argument(
+        "--out-dir",
+        type=Path,
+        default=Path("output/benchmarks/plots"),
+        help="Output directory for --batch-csv SAX plots.",
+    )
     args = parser.parse_args()
+
+    if args.batch_csv:
+        return run_batch_sax_plots(args.batch_csv.resolve(), args.out_dir.resolve())
+    if not args.gds or not args.benchmark:
+        parser.error("Provide both `gds` and `--benchmark`, or use `--batch-csv`.")
 
     extracted = extract_post_layout_netlist(args.gds.resolve(), args.benchmark.resolve())
     print(
