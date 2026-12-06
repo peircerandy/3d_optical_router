@@ -1,0 +1,49 @@
+\documentclass{article}
+\usepackage{graphicx} % Required for inserting images
+\usepackage{amsmath}
+
+\title{12-4 ECE544 Weekly Report}
+\author{Gregory Stokes, Randy Peirce}
+\date{December 4, 2026}
+
+\begin{document}
+
+\maketitle
+
+\section{Progress and tasks completed this week:}
+\subsection{Gregory Stokes}
+    \begin{itemize}
+      \item Create series of unit tests for astarseach.py, drcmanager.py, and bitmap.py classes.
+      \item Ensured 3D taper blockages were put on both layers
+      \item Ensured Bitmap classifies ports by layer
+      \item Map gds to bitmap layers
+      \item Made ComponetDRC layer aware
+      \item Allowed Waveguides to be indexed based on layers
+      \item Verifyed that untitests worked and made appropate changes.
+    \end{itemize}
+\subsection{Randy Peirce}
+    \begin{itemize}
+        \item Added bend-aware 3D A* heuristic, hairpin U-turn pruning, and per-layer insertion loss accounting (Si vs. SiN propagation, bend, crossing, and taper losses)
+        \item Fixed 3D post-processing and port alignment (signed S-bends, taper overlap stubs, and removing the \texttt{route\_single} fallback that caused loops at GCs and MMIs)
+        \item Added per-layer bitmap occupancy with via keep-outs and layer-aware bend/crossing DRC in \texttt{bViolateDRC}; synced with Gregory's \texttt{DrcManager} updates (46/46 unit tests passing)
+        \item Built a 3-way benchmark runner (\texttt{scripts/run\_benchmarks.py}) comparing GDSFactory 2D, LiDAR 2D, and our 3D router; verified \texttt{clements\_8x8} (79/79 nets, 0 crossings, 16 vias, 0 DRV, 0 SiN overlaps, 10.39\,s)
+    \end{itemize}
+
+\section{Plan for Next Week:}
+\subsection{Gregory Stokes}
+    \begin{itemize}
+        \item Divide work for Presentation
+        \item Complete Presentation, collecting data as needed.
+        \item Practice Presentation
+        \item Present Topic
+        \item Discuss Plan for Final Report
+    \end{itemize}
+
+\subsection{Randy Peirce}
+    \begin{itemize}
+        \item Finish final routing/benchmarking runs (including congested fabrics like \texttt{multiportmmi\_8x8}) and verify GDS layouts in KLayout
+        \item Finalize 3-way comparison tables, plots, and KLayout screenshots
+        \item Complete and polish the final presentation for Tuesday's deadline
+    \end{itemize}
+
+\end{document}

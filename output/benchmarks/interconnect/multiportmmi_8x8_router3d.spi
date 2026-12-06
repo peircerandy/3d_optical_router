@@ -1,0 +1,238 @@
+* Post-Layout 3D Optical Router SPICE Netlist for Lumerical INTERCONNECT
+* Circuit: multiportmmi_8x8_router3d
+* Generated from GDS polygon extraction (Si + SiN + adiabatic tapers + MMI crossings)
+
+.subckt multiportmmi_8x8_router3d
+* --- Photonic Devices ---
+X_gc1 gc1_o1 grating_coupler_elliptical_lumerical insertion_loss_dB=2.000
+X_fanout_yb_0_0 fanout_yb_0_0_o1 fanout_yb_0_0_o2 fanout_yb_0_0_o3 mmi1x2 insertion_loss_dB=0.300
+X_fanout_yb_1_0 fanout_yb_1_0_o1 fanout_yb_1_0_o2 fanout_yb_1_0_o3 mmi1x2 insertion_loss_dB=0.300
+X_fanout_yb_1_1 fanout_yb_1_1_o1 fanout_yb_1_1_o2 fanout_yb_1_1_o3 mmi1x2 insertion_loss_dB=0.300
+X_fanout_yb_2_0 fanout_yb_2_0_o1 fanout_yb_2_0_o2 fanout_yb_2_0_o3 mmi1x2 insertion_loss_dB=0.300
+X_fanout_yb_2_1 fanout_yb_2_1_o1 fanout_yb_2_1_o2 fanout_yb_2_1_o3 mmi1x2 insertion_loss_dB=0.300
+X_fanout_yb_2_2 fanout_yb_2_2_o1 fanout_yb_2_2_o2 fanout_yb_2_2_o3 mmi1x2 insertion_loss_dB=0.300
+X_fanout_yb_2_3 fanout_yb_2_3_o1 fanout_yb_2_3_o2 fanout_yb_2_3_o3 mmi1x2 insertion_loss_dB=0.300
+X_mol_array_0_mzi_0 mol_array_0_mzi_0_o1 mol_array_0_mzi_0_o2 mzi insertion_loss_dB=1.200
+X_mol_array_0_mzi_1 mol_array_0_mzi_1_o1 mol_array_0_mzi_1_o2 mzi insertion_loss_dB=1.200
+X_mol_array_0_mzi_2 mol_array_0_mzi_2_o1 mol_array_0_mzi_2_o2 mzi insertion_loss_dB=1.200
+X_mol_array_0_mzi_3 mol_array_0_mzi_3_o1 mol_array_0_mzi_3_o2 mzi insertion_loss_dB=1.200
+X_mol_array_0_mzi_4 mol_array_0_mzi_4_o1 mol_array_0_mzi_4_o2 mzi insertion_loss_dB=1.200
+X_mol_array_0_mzi_5 mol_array_0_mzi_5_o1 mol_array_0_mzi_5_o2 mzi insertion_loss_dB=1.200
+X_mol_array_0_mzi_6 mol_array_0_mzi_6_o1 mol_array_0_mzi_6_o2 mzi insertion_loss_dB=1.200
+X_mol_array_0_mzi_7 mol_array_0_mzi_7_o1 mol_array_0_mzi_7_o2 mzi insertion_loss_dB=1.200
+X_mmi0_ps_array_0_heater_0 mmi0_ps_array_0_heater_0_o1 mmi0_ps_array_0_heater_0_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi0_ps_array_0_heater_1 mmi0_ps_array_0_heater_1_o1 mmi0_ps_array_0_heater_1_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi0_ps_array_0_heater_2 mmi0_ps_array_0_heater_2_o1 mmi0_ps_array_0_heater_2_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi0_ps_array_0_heater_3 mmi0_ps_array_0_heater_3_o1 mmi0_ps_array_0_heater_3_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi0_ps_array_0_heater_4 mmi0_ps_array_0_heater_4_o1 mmi0_ps_array_0_heater_4_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi0_ps_array_0_heater_5 mmi0_ps_array_0_heater_5_o1 mmi0_ps_array_0_heater_5_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi0_ps_array_0_heater_6 mmi0_ps_array_0_heater_6_o1 mmi0_ps_array_0_heater_6_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi0_ps_array_0_heater_7 mmi0_ps_array_0_heater_7_o1 mmi0_ps_array_0_heater_7_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi0_multiport_0_0 mmi0_multiport_0_0_o1 mmi0_multiport_0_0_o10 mmi0_multiport_0_0_o11 mmi0_multiport_0_0_o12 mmi0_multiport_0_0_o2 mmi0_multiport_0_0_o3 mmi0_multiport_0_0_o4 mmi0_multiport_0_0_o5 mmi0_multiport_0_0_o6 mmi0_multiport_0_0_o7 mmi0_multiport_0_0_o8 mmi0_multiport_0_0_o9 mmi insertion_loss_dB=0.100
+X_mmi0_multiport_0_1 mmi0_multiport_0_1_o1 mmi0_multiport_0_1_o2 mmi0_multiport_0_1_o3 mmi0_multiport_0_1_o4 mmi insertion_loss_dB=0.100
+X_mmi0_ps_array_1_heater_0 mmi0_ps_array_1_heater_0_o1 mmi0_ps_array_1_heater_0_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi0_ps_array_1_heater_1 mmi0_ps_array_1_heater_1_o1 mmi0_ps_array_1_heater_1_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi0_ps_array_1_heater_2 mmi0_ps_array_1_heater_2_o1 mmi0_ps_array_1_heater_2_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi0_ps_array_1_heater_3 mmi0_ps_array_1_heater_3_o1 mmi0_ps_array_1_heater_3_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi0_ps_array_1_heater_4 mmi0_ps_array_1_heater_4_o1 mmi0_ps_array_1_heater_4_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi0_ps_array_1_heater_5 mmi0_ps_array_1_heater_5_o1 mmi0_ps_array_1_heater_5_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi0_ps_array_1_heater_6 mmi0_ps_array_1_heater_6_o1 mmi0_ps_array_1_heater_6_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi0_ps_array_1_heater_7 mmi0_ps_array_1_heater_7_o1 mmi0_ps_array_1_heater_7_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi0_multiport_1_0 mmi0_multiport_1_0_o1 mmi0_multiport_1_0_o2 mmi0_multiport_1_0_o3 mmi0_multiport_1_0_o4 mmi0_multiport_1_0_o5 mmi0_multiport_1_0_o6 mmi0_multiport_1_0_o7 mmi0_multiport_1_0_o8 mmi insertion_loss_dB=0.100
+X_mmi0_multiport_1_1 mmi0_multiport_1_1_o1 mmi0_multiport_1_1_o2 mmi0_multiport_1_1_o3 mmi0_multiport_1_1_o4 mmi0_multiport_1_1_o5 mmi0_multiport_1_1_o6 mmi0_multiport_1_1_o7 mmi0_multiport_1_1_o8 mmi insertion_loss_dB=0.100
+X_mmi0_ps_array_2_heater_0 mmi0_ps_array_2_heater_0_o1 mmi0_ps_array_2_heater_0_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi0_ps_array_2_heater_1 mmi0_ps_array_2_heater_1_o1 mmi0_ps_array_2_heater_1_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi0_ps_array_2_heater_2 mmi0_ps_array_2_heater_2_o1 mmi0_ps_array_2_heater_2_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi0_ps_array_2_heater_3 mmi0_ps_array_2_heater_3_o1 mmi0_ps_array_2_heater_3_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi0_ps_array_2_heater_4 mmi0_ps_array_2_heater_4_o1 mmi0_ps_array_2_heater_4_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi0_ps_array_2_heater_5 mmi0_ps_array_2_heater_5_o1 mmi0_ps_array_2_heater_5_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi0_ps_array_2_heater_6 mmi0_ps_array_2_heater_6_o1 mmi0_ps_array_2_heater_6_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi0_ps_array_2_heater_7 mmi0_ps_array_2_heater_7_o1 mmi0_ps_array_2_heater_7_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi0_multiport_2_0 mmi0_multiport_2_0_o1 mmi0_multiport_2_0_o2 mmi0_multiport_2_0_o3 mmi0_multiport_2_0_o4 mmi0_multiport_2_0_o5 mmi0_multiport_2_0_o6 mmi0_multiport_2_0_o7 mmi0_multiport_2_0_o8 mmi insertion_loss_dB=0.100
+X_mmi0_multiport_2_1 mmi0_multiport_2_1_o1 mmi0_multiport_2_1_o2 mmi0_multiport_2_1_o3 mmi0_multiport_2_1_o4 mmi0_multiport_2_1_o5 mmi0_multiport_2_1_o6 mmi0_multiport_2_1_o7 mmi0_multiport_2_1_o8 mmi insertion_loss_dB=0.100
+X_mol_array_1_mzi_0 mol_array_1_mzi_0_o1 mol_array_1_mzi_0_o2 mzi insertion_loss_dB=1.200
+X_mol_array_1_mzi_1 mol_array_1_mzi_1_o1 mol_array_1_mzi_1_o2 mzi insertion_loss_dB=1.200
+X_mol_array_1_mzi_2 mol_array_1_mzi_2_o1 mol_array_1_mzi_2_o2 mzi insertion_loss_dB=1.200
+X_mol_array_1_mzi_3 mol_array_1_mzi_3_o1 mol_array_1_mzi_3_o2 mzi insertion_loss_dB=1.200
+X_mol_array_1_mzi_4 mol_array_1_mzi_4_o1 mol_array_1_mzi_4_o2 mzi insertion_loss_dB=1.200
+X_mol_array_1_mzi_5 mol_array_1_mzi_5_o1 mol_array_1_mzi_5_o2 mzi insertion_loss_dB=1.200
+X_mol_array_1_mzi_6 mol_array_1_mzi_6_o1 mol_array_1_mzi_6_o2 mzi insertion_loss_dB=1.200
+X_mol_array_1_mzi_7 mol_array_1_mzi_7_o1 mol_array_1_mzi_7_o2 mzi insertion_loss_dB=1.200
+X_mmi1_ps_array_0_heater_0 mmi1_ps_array_0_heater_0_o1 mmi1_ps_array_0_heater_0_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi1_ps_array_0_heater_1 mmi1_ps_array_0_heater_1_o1 mmi1_ps_array_0_heater_1_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi1_ps_array_0_heater_2 mmi1_ps_array_0_heater_2_o1 mmi1_ps_array_0_heater_2_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi1_ps_array_0_heater_3 mmi1_ps_array_0_heater_3_o1 mmi1_ps_array_0_heater_3_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi1_ps_array_0_heater_4 mmi1_ps_array_0_heater_4_o1 mmi1_ps_array_0_heater_4_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi1_ps_array_0_heater_5 mmi1_ps_array_0_heater_5_o1 mmi1_ps_array_0_heater_5_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi1_ps_array_0_heater_6 mmi1_ps_array_0_heater_6_o1 mmi1_ps_array_0_heater_6_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi1_ps_array_0_heater_7 mmi1_ps_array_0_heater_7_o1 mmi1_ps_array_0_heater_7_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi1_multiport_0_0 mmi1_multiport_0_0_o1 mmi1_multiport_0_0_o10 mmi1_multiport_0_0_o11 mmi1_multiport_0_0_o12 mmi1_multiport_0_0_o2 mmi1_multiport_0_0_o3 mmi1_multiport_0_0_o4 mmi1_multiport_0_0_o5 mmi1_multiport_0_0_o6 mmi1_multiport_0_0_o7 mmi1_multiport_0_0_o8 mmi1_multiport_0_0_o9 mmi insertion_loss_dB=0.100
+X_mmi1_multiport_0_1 mmi1_multiport_0_1_o1 mmi1_multiport_0_1_o2 mmi1_multiport_0_1_o3 mmi1_multiport_0_1_o4 mmi insertion_loss_dB=0.100
+X_mmi1_ps_array_1_heater_0 mmi1_ps_array_1_heater_0_o1 mmi1_ps_array_1_heater_0_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi1_ps_array_1_heater_1 mmi1_ps_array_1_heater_1_o1 mmi1_ps_array_1_heater_1_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi1_ps_array_1_heater_2 mmi1_ps_array_1_heater_2_o1 mmi1_ps_array_1_heater_2_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi1_ps_array_1_heater_3 mmi1_ps_array_1_heater_3_o1 mmi1_ps_array_1_heater_3_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi1_ps_array_1_heater_4 mmi1_ps_array_1_heater_4_o1 mmi1_ps_array_1_heater_4_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi1_ps_array_1_heater_5 mmi1_ps_array_1_heater_5_o1 mmi1_ps_array_1_heater_5_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi1_ps_array_1_heater_6 mmi1_ps_array_1_heater_6_o1 mmi1_ps_array_1_heater_6_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi1_ps_array_1_heater_7 mmi1_ps_array_1_heater_7_o1 mmi1_ps_array_1_heater_7_o2 straight_heater_metal_undercut insertion_loss_dB=0.050
+X_mmi1_multiport_1_0 mmi1_multiport_1_0_o1 mmi1_multiport_1_0_o2 mmi1_multiport_1_0_o3 mmi1_multiport_1_0_o4 mmi1_multiport_1_0_o5 mmi1_multiport_1_0_o6 mmi1_multiport_1_0_o7 mmi1_multiport_1_0_o8 mmi insertion_loss_dB=0.100
+X_mmi1_multiport_1_1 mmi1_multiport_1_1_o1 mmi1_multiport_1_1_o2 mmi1_multiport_1_1_o3 mmi1_multiport_1_1_o4 mmi1_multiport_1_1_o5 mmi1_multiport_1_1_o6 mmi1_multiport_1_1_o7 mmi1_multiport_1_1_o8 mmi insertion_loss_dB=0.100
+X_gc_array_out_gc_0 gc_array_out_gc_0_o1 grating_coupler_elliptical_lumerical insertion_loss_dB=2.000
+X_gc_array_out_gc_1 gc_array_out_gc_1_o1 grating_coupler_elliptical_lumerical insertion_loss_dB=2.000
+X_gc_array_out_gc_2 gc_array_out_gc_2_o1 grating_coupler_elliptical_lumerical insertion_loss_dB=2.000
+X_gc_array_out_gc_3 gc_array_out_gc_3_o1 grating_coupler_elliptical_lumerical insertion_loss_dB=2.000
+X_gc_array_out_gc_4 gc_array_out_gc_4_o1 grating_coupler_elliptical_lumerical insertion_loss_dB=2.000
+X_gc_array_out_gc_5 gc_array_out_gc_5_o1 grating_coupler_elliptical_lumerical insertion_loss_dB=2.000
+X_gc_array_out_gc_6 gc_array_out_gc_6_o1 grating_coupler_elliptical_lumerical insertion_loss_dB=2.000
+X_gc_array_out_gc_7 gc_array_out_gc_7_o1 grating_coupler_elliptical_lumerical insertion_loss_dB=2.000
+
+* --- Post-Layout Extracted Routed Interconnects ---
+O_ATT_n_0 fanout_yb_0_0_o3 fanout_yb_1_0_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_1 fanout_yb_0_0_o2 fanout_yb_1_1_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_2 fanout_yb_1_0_o3 fanout_yb_2_0_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_3 fanout_yb_1_0_o2 fanout_yb_2_1_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_4 fanout_yb_1_1_o3 fanout_yb_2_2_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_5 fanout_yb_1_1_o2 fanout_yb_2_3_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_6 gc1_o1 fanout_yb_0_0_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_7 fanout_yb_2_0_o3 mol_array_0_mzi_0_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_8 fanout_yb_2_0_o2 mol_array_0_mzi_1_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_9 fanout_yb_2_1_o3 mol_array_0_mzi_2_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_WG_SI_n_10 fanout_yb_2_1_o2 n_10_mid_si O_WG_SI length=95.108e-6 loss=150.00 neff=2.40 ng=4.20
+O_ATT_n_10 n_10_mid_si mol_array_0_mzi_3_o1 O_ATTENUATOR loss_dB=0.0305 vias=0 crossings=0
+O_ATT_n_11 fanout_yb_2_2_o3 mol_array_0_mzi_4_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_12 fanout_yb_2_2_o2 mol_array_0_mzi_5_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_13 fanout_yb_2_3_o3 mol_array_0_mzi_6_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_14 fanout_yb_2_3_o2 mol_array_0_mzi_7_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_15 mol_array_0_mzi_0_o2 mmi0_ps_array_0_heater_0_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_16 mol_array_0_mzi_1_o2 mmi0_ps_array_0_heater_1_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_17 mol_array_0_mzi_2_o2 mmi0_ps_array_0_heater_2_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_18 mol_array_0_mzi_3_o2 mmi0_ps_array_0_heater_3_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_19 mol_array_0_mzi_4_o2 mmi0_ps_array_0_heater_4_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_WG_SI_n_20 mol_array_0_mzi_5_o2 n_20_mid_si O_WG_SI length=191.219e-6 loss=150.00 neff=2.40 ng=4.20
+O_ATT_n_20 n_20_mid_si mmi0_ps_array_0_heater_5_o1 O_ATTENUATOR loss_dB=0.0304 vias=0 crossings=0
+O_ATT_n_21 mol_array_0_mzi_6_o2 mmi0_ps_array_0_heater_6_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_22 mol_array_0_mzi_7_o2 mmi0_ps_array_0_heater_7_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_23 mmi0_ps_array_0_heater_0_o2 mmi0_multiport_0_0_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_24 mmi0_ps_array_0_heater_1_o2 mmi0_multiport_0_0_o2 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_25 mmi0_ps_array_0_heater_2_o2 mmi0_multiport_0_0_o3 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_26 mmi0_ps_array_0_heater_3_o2 mmi0_multiport_0_0_o4 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_27 mmi0_ps_array_0_heater_4_o2 mmi0_multiport_0_0_o5 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_28 mmi0_ps_array_0_heater_5_o2 mmi0_multiport_0_0_o6 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_29 mmi0_ps_array_0_heater_6_o2 mmi0_multiport_0_1_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_WG_SI_n_30 mmi0_ps_array_0_heater_7_o2 n_30_mid_si O_WG_SI length=151.734e-6 loss=150.00 neff=2.40 ng=4.20
+O_ATT_n_30 n_30_mid_si mmi0_multiport_0_1_o2 O_ATTENUATOR loss_dB=0.0457 vias=0 crossings=0
+O_WG_SI_n_31 mmi0_multiport_0_0_o12 n_31_mid_si O_WG_SI length=141.374e-6 loss=150.00 neff=2.40 ng=4.20
+O_WG_SIN_n_31 n_31_mid_si n_31_mid_sin O_WG_SIN length=44.000e-6 loss=15.00 neff=1.65 ng=2.05
+O_ATT_n_31 n_31_mid_sin mmi0_ps_array_1_heater_4_o1 O_ATTENUATOR loss_dB=0.4050 vias=2 crossings=0
+O_ATT_n_32 mmi0_multiport_0_0_o11 mmi0_ps_array_1_heater_1_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_33 mmi0_multiport_0_0_o10 mmi0_ps_array_1_heater_2_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_34 mmi0_multiport_0_0_o9 mmi0_ps_array_1_heater_3_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_WG_SI_n_35 mmi0_multiport_0_0_o8 n_35_mid_si O_WG_SI length=189.149e-6 loss=150.00 neff=2.40 ng=4.20
+O_WG_SIN_n_35 n_35_mid_si n_35_mid_sin O_WG_SIN length=161.013e-6 loss=15.00 neff=1.65 ng=2.05
+O_ATT_n_35 n_35_mid_sin mmi0_ps_array_1_heater_0_o1 O_ATTENUATOR loss_dB=0.4891 vias=2 crossings=0
+O_ATT_n_36 mmi0_multiport_0_0_o7 mmi0_ps_array_1_heater_5_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_37 mmi0_multiport_0_1_o4 mmi0_ps_array_1_heater_6_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_38 mmi0_multiport_0_1_o3 mmi0_ps_array_1_heater_7_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_39 mmi0_ps_array_1_heater_0_o2 mmi0_multiport_1_0_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_WG_SI_n_40 mmi0_ps_array_1_heater_1_o2 n_40_mid_si O_WG_SI length=153.851e-6 loss=150.00 neff=2.40 ng=4.20
+O_ATT_n_40 n_40_mid_si mmi0_multiport_1_0_o2 O_ATTENUATOR loss_dB=0.0631 vias=0 crossings=0
+O_ATT_n_41 mmi0_ps_array_1_heater_2_o2 mmi0_multiport_1_0_o3 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_42 mmi0_ps_array_1_heater_3_o2 mmi0_multiport_1_0_o4 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_43 mmi0_ps_array_1_heater_4_o2 mmi0_multiport_1_1_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_44 mmi0_ps_array_1_heater_5_o2 mmi0_multiport_1_1_o2 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_45 mmi0_ps_array_1_heater_6_o2 mmi0_multiport_1_1_o3 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_46 mmi0_ps_array_1_heater_7_o2 mmi0_multiport_1_1_o4 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_47 mmi0_multiport_1_0_o8 mmi0_ps_array_2_heater_0_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_48 mmi0_multiport_1_0_o7 mmi0_ps_array_2_heater_1_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_49 mmi0_multiport_1_0_o6 mmi0_ps_array_2_heater_2_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_WG_SI_n_50 mmi0_multiport_1_0_o5 n_50_mid_si O_WG_SI length=234.237e-6 loss=150.00 neff=2.40 ng=4.20
+O_WG_SIN_n_50 n_50_mid_si n_50_mid_sin O_WG_SIN length=498.673e-6 loss=15.00 neff=1.65 ng=2.05
+O_ATT_n_50 n_50_mid_sin mmi0_ps_array_2_heater_7_o1 O_ATTENUATOR loss_dB=0.3295 vias=2 crossings=0
+O_ATT_n_51 mmi0_multiport_1_1_o8 mmi0_ps_array_2_heater_4_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_52 mmi0_multiport_1_1_o7 mmi0_ps_array_2_heater_5_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_53 mmi0_multiport_1_1_o6 mmi0_ps_array_2_heater_6_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_WG_SI_n_54 mmi0_multiport_1_1_o5 n_54_mid_si O_WG_SI length=123.059e-6 loss=150.00 neff=2.40 ng=4.20
+O_WG_SIN_n_54 n_54_mid_si n_54_mid_sin O_WG_SIN length=286.075e-6 loss=15.00 neff=1.65 ng=2.05
+O_ATT_n_54 n_54_mid_sin mmi0_ps_array_2_heater_3_o1 O_ATTENUATOR loss_dB=0.2799 vias=2 crossings=0
+O_ATT_n_55 mmi0_ps_array_2_heater_0_o2 mmi0_multiport_2_0_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_56 mmi0_ps_array_2_heater_1_o2 mmi0_multiport_2_0_o2 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_57 mmi0_ps_array_2_heater_2_o2 mmi0_multiport_2_0_o3 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_58 mmi0_ps_array_2_heater_3_o2 mmi0_multiport_2_0_o4 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_59 mmi0_ps_array_2_heater_4_o2 mmi0_multiport_2_1_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_WG_SI_n_60 mmi0_ps_array_2_heater_5_o2 mmi0_multiport_2_1_o2 O_WG_SI length=52.836e-6 loss=150.00 neff=2.40 ng=4.20
+O_ATT_n_61 mmi0_ps_array_2_heater_6_o2 mmi0_multiport_2_1_o3 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_62 mmi0_ps_array_2_heater_7_o2 mmi0_multiport_2_1_o4 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_63 mmi0_multiport_2_0_o8 mol_array_1_mzi_0_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_64 mmi0_multiport_2_0_o7 mol_array_1_mzi_1_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_65 mmi0_multiport_2_0_o6 mol_array_1_mzi_5_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_66 mmi0_multiport_2_0_o5 mol_array_1_mzi_6_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_WG_SI_n_67 mmi0_multiport_2_1_o8 n_67_mid_si O_WG_SI length=246.471e-6 loss=150.00 neff=2.40 ng=4.20
+O_WG_SIN_n_67 n_67_mid_si n_67_mid_sin O_WG_SIN length=259.883e-6 loss=15.00 neff=1.65 ng=2.05
+O_ATT_n_67 n_67_mid_sin mol_array_1_mzi_2_o1 O_ATTENUATOR loss_dB=0.3089 vias=2 crossings=0
+O_WG_SI_n_68 mmi0_multiport_2_1_o7 n_68_mid_si O_WG_SI length=109.165e-6 loss=150.00 neff=2.40 ng=4.20
+O_WG_SIN_n_68 n_68_mid_si n_68_mid_sin O_WG_SIN length=220.515e-6 loss=15.00 neff=1.65 ng=2.05
+O_ATT_n_68 n_68_mid_sin mol_array_1_mzi_3_o1 O_ATTENUATOR loss_dB=0.4368 vias=2 crossings=0
+O_WG_SI_n_69 mmi0_multiport_2_1_o6 n_69_mid_si O_WG_SI length=156.550e-6 loss=150.00 neff=2.40 ng=4.20
+O_WG_SIN_n_69 n_69_mid_si n_69_mid_sin O_WG_SIN length=36.000e-6 loss=15.00 neff=1.65 ng=2.05
+O_ATT_n_69 n_69_mid_sin mol_array_1_mzi_4_o1 O_ATTENUATOR loss_dB=0.3673 vias=2 crossings=0
+O_WG_SI_n_70 mmi0_multiport_2_1_o5 n_70_mid_si O_WG_SI length=260.838e-6 loss=150.00 neff=2.40 ng=4.20
+O_ATT_n_70 n_70_mid_si mol_array_1_mzi_7_o1 O_ATTENUATOR loss_dB=0.0602 vias=0 crossings=0
+O_ATT_n_71 mol_array_1_mzi_0_o2 mmi1_ps_array_0_heater_0_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_72 mol_array_1_mzi_1_o2 mmi1_ps_array_0_heater_1_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_73 mol_array_1_mzi_2_o2 mmi1_ps_array_0_heater_2_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_74 mol_array_1_mzi_3_o2 mmi1_ps_array_0_heater_3_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_75 mol_array_1_mzi_4_o2 mmi1_ps_array_0_heater_4_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_76 mol_array_1_mzi_5_o2 mmi1_ps_array_0_heater_5_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_77 mol_array_1_mzi_6_o2 mmi1_ps_array_0_heater_6_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_78 mol_array_1_mzi_7_o2 mmi1_ps_array_0_heater_7_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_79 mmi1_ps_array_0_heater_0_o2 mmi1_multiport_0_0_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_WG_SI_n_80 mmi1_ps_array_0_heater_1_o2 n_80_mid_si O_WG_SI length=167.849e-6 loss=150.00 neff=2.40 ng=4.20
+O_ATT_n_80 n_80_mid_si mmi1_multiport_0_0_o2 O_ATTENUATOR loss_dB=0.0602 vias=0 crossings=0
+O_ATT_n_81 mmi1_ps_array_0_heater_2_o2 mmi1_multiport_0_0_o3 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_82 mmi1_ps_array_0_heater_3_o2 mmi1_multiport_0_0_o4 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_83 mmi1_ps_array_0_heater_4_o2 mmi1_multiport_0_0_o5 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_84 mmi1_ps_array_0_heater_5_o2 mmi1_multiport_0_0_o6 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_85 mmi1_ps_array_0_heater_6_o2 mmi1_multiport_0_1_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_86 mmi1_ps_array_0_heater_7_o2 mmi1_multiport_0_1_o2 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_87 mmi1_multiport_0_0_o12 mmi1_ps_array_1_heater_0_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_88 mmi1_multiport_0_0_o11 mmi1_ps_array_1_heater_2_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_WG_SI_n_89 mmi1_multiport_0_0_o10 n_89_mid_si O_WG_SI length=68.344e-6 loss=150.00 neff=2.40 ng=4.20
+O_WG_SIN_n_89 n_89_mid_si n_89_mid_sin O_WG_SIN length=98.605e-6 loss=15.00 neff=1.65 ng=2.05
+O_ATT_n_89 n_89_mid_sin mmi1_ps_array_1_heater_1_o1 O_ATTENUATOR loss_dB=0.2608 vias=2 crossings=0
+O_WG_SI_n_90 mmi1_multiport_0_0_o9 n_90_mid_si O_WG_SI length=161.219e-6 loss=150.00 neff=2.40 ng=4.20
+O_ATT_n_90 n_90_mid_si mmi1_ps_array_1_heater_6_o1 O_ATTENUATOR loss_dB=0.0304 vias=0 crossings=0
+O_WG_SI_n_91 mmi1_multiport_0_0_o8 n_91_mid_si O_WG_SI length=53.772e-6 loss=150.00 neff=2.40 ng=4.20
+O_WG_SIN_n_91 n_91_mid_si n_91_mid_sin O_WG_SIN length=303.203e-6 loss=15.00 neff=1.65 ng=2.05
+O_ATT_n_91 n_91_mid_sin mmi1_ps_array_1_heater_4_o1 O_ATTENUATOR loss_dB=0.3273 vias=2 crossings=0
+O_WG_SI_n_92 mmi1_multiport_0_0_o7 n_92_mid_si O_WG_SI length=106.839e-6 loss=150.00 neff=2.40 ng=4.20
+O_WG_SIN_n_92 n_92_mid_si n_92_mid_sin O_WG_SIN length=313.053e-6 loss=15.00 neff=1.65 ng=2.05
+O_ATT_n_92 n_92_mid_sin mmi1_ps_array_1_heater_5_o1 O_ATTENUATOR loss_dB=0.5137 vias=2 crossings=0
+O_WG_SI_n_93 mmi1_multiport_0_1_o4 n_93_mid_si O_WG_SI length=275.038e-6 loss=150.00 neff=2.40 ng=4.20
+O_WG_SIN_n_93 n_93_mid_si n_93_mid_sin O_WG_SIN length=140.000e-6 loss=15.00 neff=1.65 ng=2.05
+O_ATT_n_93 n_93_mid_sin mmi1_ps_array_1_heater_3_o1 O_ATTENUATOR loss_dB=0.3270 vias=2 crossings=0
+O_ATT_n_94 mmi1_multiport_0_1_o3 mmi1_ps_array_1_heater_7_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_95 mmi1_ps_array_1_heater_0_o2 mmi1_multiport_1_0_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_96 mmi1_ps_array_1_heater_1_o2 mmi1_multiport_1_0_o2 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_97 mmi1_ps_array_1_heater_2_o2 mmi1_multiport_1_0_o3 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_98 mmi1_ps_array_1_heater_3_o2 mmi1_multiport_1_0_o4 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_99 mmi1_ps_array_1_heater_4_o2 mmi1_multiport_1_1_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_WG_SI_n_100 mmi1_ps_array_1_heater_5_o2 n_100_mid_si O_WG_SI length=121.734e-6 loss=150.00 neff=2.40 ng=4.20
+O_ATT_n_100 n_100_mid_si mmi1_multiport_1_1_o2 O_ATTENUATOR loss_dB=0.0457 vias=0 crossings=0
+O_ATT_n_101 mmi1_ps_array_1_heater_6_o2 mmi1_multiport_1_1_o3 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_102 mmi1_ps_array_1_heater_7_o2 mmi1_multiport_1_1_o4 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_103 mmi1_multiport_1_0_o8 gc_array_out_gc_0_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_104 mmi1_multiport_1_0_o7 gc_array_out_gc_1_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_105 mmi1_multiport_1_0_o6 gc_array_out_gc_4_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_ATT_n_106 mmi1_multiport_1_0_o5 gc_array_out_gc_6_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_WG_SI_n_107 mmi1_multiport_1_1_o8 n_107_mid_si O_WG_SI length=41.612e-6 loss=150.00 neff=2.40 ng=4.20
+O_WG_SIN_n_107 n_107_mid_si n_107_mid_sin O_WG_SIN length=365.903e-6 loss=15.00 neff=1.65 ng=2.05
+O_ATT_n_107 n_107_mid_sin gc_array_out_gc_2_o1 O_ATTENUATOR loss_dB=0.2724 vias=2 crossings=0
+O_WG_SI_n_108 mmi1_multiport_1_1_o7 n_108_mid_si O_WG_SI length=74.198e-6 loss=150.00 neff=2.40 ng=4.20
+O_WG_SIN_n_108 n_108_mid_si n_108_mid_sin O_WG_SIN length=121.463e-6 loss=15.00 neff=1.65 ng=2.05
+O_ATT_n_108 n_108_mid_sin gc_array_out_gc_5_o1 O_ATTENUATOR loss_dB=0.2746 vias=2 crossings=0
+O_ATT_n_109 mmi1_multiport_1_1_o6 gc_array_out_gc_7_o1 O_ATTENUATOR loss_dB=0.0000 vias=0 crossings=0
+O_WG_SI_n_110 mmi1_multiport_1_1_o5 n_110_mid_si O_WG_SI length=166.049e-6 loss=150.00 neff=2.40 ng=4.20
+O_WG_SIN_n_110 n_110_mid_si n_110_mid_sin O_WG_SIN length=467.608e-6 loss=15.00 neff=1.65 ng=2.05
+O_ATT_n_110 n_110_mid_sin gc_array_out_gc_3_o1 O_ATTENUATOR loss_dB=0.3611 vias=2 crossings=0
+.ends multiportmmi_8x8_router3d

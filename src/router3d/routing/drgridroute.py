@@ -763,19 +763,112 @@ class DrGridRoute(object):
             case _:
                 return None, 0.0
 
+    def _layer_properties(self, routing_layer: int):
+        """Return (gds_layer, waveguide_width, bend_radius, layer_info) for a routing layer."""
+        routing_layer = int(routing_layer)
+        layers = self._config.dr.get("layers", {}) or {}
+        layer_info = layers.get(routing_layer, layers.get(str(routing_layer), {})) or {}
+        gds_layer = layer_info.get("gds_layer", [routing_layer + 1, 0])
+        if isinstance(gds_layer, (int, np.integer)):
+            gds_layer = (int(gds_layer), 0)
+        else:
+            gds_layer = tuple(int(value) for value in gds_layer)
+            if len(gds_layer) == 1:
+                gds_layer = (gds_layer[0], 0)
+        if len(gds_layer) != 2:
+            raise ValueError(
+                f"Expected a GDS layer pair for routing layer {routing_layer}, "
+                f"got {gds_layer!r}"
+            )
+        waveguide_width = float(layer_info.get("waveguide_width", 0.5))
+        bend_radius = float(layer_info.get("bend_radius", self._config.dr.bend_radius))
+        return gds_layer, waveguide_width, bend_radius, layer_info
+
+    def _net_routing_layer(self, current_net) -> int:
+        routing_layer = getattr(current_net.NetPort1, "routing_layer", None)
+        if routing_layer is None:
+            origin_path = getattr(current_net, "origin_path", [])
+            if origin_path and len(origin_path[0]) > 3:
+                routing_layer = origin_path[0][3]
+        return int(routing_layer or 0)
+
+    def _build_split_subpath_component(self, seg_pts, port1, port2, routing_layer: int):
+        """Extrude a crossing-split subpath on routing_layer and connect it to port1/port2."""
+        gds_layer, wg_width, bend_radius, _ = self._layer_properties(routing_layer)
+        xs = gf.cross_section.strip(width=wg_width, layer=gds_layer)
+        comp = gf.Component()
+        try:
+            P, _, _ = smooth(
+                points=seg_pts,
+                radius=bend_radius - 1e-3,
+                bend=gf.path.euler,
+                use_eff=True,
+                alignment=False,
+            )
+        except Exception:
+            P = gf.Path(seg_pts)
+        route = gf.path.extrude(P, cross_section=xs)
+        comp.add_ref(route)
+        total_len = float(P.length())
+
+        for target_port, route_port_name in ((port1, "o1"), (port2, "o2")):
+            if target_port is None or route_port_name not in route.ports:
+                continue
+            r_port = route.ports[route_port_name]
+            gap = float(
+                np.linalg.norm(
+                    np.array(target_port.dcenter) - np.array(r_port.dcenter)
+                )
+            )
+            if gap < 0.05:
+                continue
+            access_wg = gf.Component()
+            try:
+                rot, alen = self._generate_accessing_waveguide_ports(
+                    target_port, r_port, access_wg
+                )
+                ref = comp << access_wg
+                if rot is not None:
+                    ref.rotate(rot[0], (rot[1], rot[2]))
+                total_len += float(alen)
+            except Exception:
+                bridge_p = gf.Path([target_port.dcenter, r_port.dcenter])
+                comp.add_ref(gf.path.extrude(bridge_p, cross_section=xs))
+                total_len += float(bridge_p.length())
+
+        return comp, total_len
+
     def _finalize_3d_net(self, current_net):
         """Assembles pre-extruded multi-tier waveguides and adiabatic couplers into layout."""
         final_component = gf.Component(name=f"{current_net.netName}_3d")
+        records = getattr(current_net, "subpath_records", None) or []
+        split_by_wg_idx = {
+            rec["wg_idx"]: rec
+            for rec in records
+            if rec.get("split_parts") is not None
+        }
         wg_subpaths = []
-        for comp in current_net.wg_component:
+        for idx, comp in enumerate(current_net.wg_component):
+            if idx in split_by_wg_idx:
+                rec = split_by_wg_idx[idx]
+                for seg_pts, p1, p2 in rec["split_parts"]:
+                    part_comp, _ = self._build_split_subpath_component(
+                        seg_pts, p1, p2, rec["layer"]
+                    )
+                    final_component.add_ref(part_comp)
+                continue
             final_component.add_ref(comp)
             if "o1" in comp.ports and "o2" in comp.ports:
                 wg_subpaths.append(comp)
 
+        has_first_split = bool(records and records[0].get("split_parts") is not None)
+        has_last_split = bool(records and records[-1].get("split_parts") is not None)
+
         if wg_subpaths and current_net.routed_path:
             _, start_port, end_port = current_net.routed_path[0]
             if (
-                np.linalg.norm(
+                not has_first_split
+                and np.linalg.norm(
                     np.array(start_port.dcenter)
                     - np.array(wg_subpaths[0].ports["o1"].dcenter)
                 )
@@ -823,7 +916,8 @@ class DrGridRoute(object):
                     print(warn_msg)
 
             if (
-                np.linalg.norm(
+                not has_last_split
+                and np.linalg.norm(
                     np.array(end_port.dcenter)
                     - np.array(wg_subpaths[-1].ports["o2"].dcenter)
                 )
@@ -887,53 +981,105 @@ class DrGridRoute(object):
             if align is not None:
                 current_net.routed_path[0][0] = align
 
+        def _get_layer_subpaths(net):
+            """Return list of (layer, [points, p1, p2], owner_kind, owner_ref, idx)."""
+            if getattr(net, "via_num", 0) > 0:
+                recs = getattr(net, "subpath_records", None) or []
+                out = []
+                for r_idx, rec in enumerate(recs):
+                    if rec.get("split_parts") is not None:
+                        for p_idx, part in enumerate(rec["split_parts"]):
+                            out.append((rec["layer"], part, "3d_part", rec, p_idx))
+                    else:
+                        out.append(
+                            (
+                                rec["layer"],
+                                [rec["points"], rec["start_port"], rec["end_port"]],
+                                "3d_rec",
+                                rec,
+                                r_idx,
+                            )
+                        )
+                return out
+            layer = self._net_routing_layer(net)
+            return [
+                (layer, sp, "2d", net.routed_path, idx)
+                for idx, sp in enumerate(net.routed_path)
+            ]
+
+        def _apply_split(entry, seg_parts, port_names, crossing_ports):
+            _, sp, kind, owner, idx = entry
+            part_a = [seg_parts[0], sp[1], crossing_ports[port_names[0]]]
+            part_b = [seg_parts[1], crossing_ports[port_names[1]], sp[2]]
+            if kind == "2d":
+                owner[idx] = part_a
+                owner.append(part_b)
+            elif kind == "3d_rec":
+                owner["split_parts"] = [part_a, part_b]
+            elif kind == "3d_part":
+                owner["split_parts"][idx] = part_a
+                owner["split_parts"].append(part_b)
+
         for cur_net_name, current_net in self._cirdb.dbNets.items():
-            if getattr(current_net, "via_num", 0) > 0:
-                continue
-            for crossing_net_name in current_net.crossing_nets:
+            for crossing_net_name in list(current_net.crossing_nets):
                 cross_net = self._cirdb.dbNets[crossing_net_name]
-                if getattr(cross_net, "via_num", 0) > 0:
-                    continue
                 if cur_net_name in cross_net.crossing_nets:  # Double check the crossing
                     cross_net.crossing_nets.remove(cur_net_name)
 
-                    path1 = current_net.routed_path
-                    path2 = cross_net.routed_path
-                    subpaths1, subpaths2, crossing = self.spilt_path(path1, path2)
+                    entries1 = _get_layer_subpaths(current_net)
+                    entries2 = _get_layer_subpaths(cross_net)
 
-                    crossing_ports = self.add_crossing_component(crossing)
+                    matched = None
+                    for e1 in entries1:
+                        l1, sp1 = e1[0], e1[1]
+                        if len(sp1[0]) < 2:
+                            continue
+                        seg1 = LineString(sp1[0])
+                        for e2 in entries2:
+                            if e2[0] != l1 or len(e2[1][0]) < 2:
+                                continue
+                            seg2 = LineString(e2[1][0])
+                            inter = seg1.intersection(seg2)
+                            if not inter.is_empty and isinstance(inter, Point):
+                                d1 = seg1.project(inter)
+                                d2 = seg2.project(inter)
+                                res1 = self.spilt_line_string(seg1, d1)
+                                res2 = self.spilt_line_string(seg2, d2)
+                                if len(res1) == 3 and len(res2) == 3:
+                                    seg1_parts, ports1, ori = res1
+                                    seg2_parts, ports2, _ = res2
+                                    matched = (
+                                        l1,
+                                        e1,
+                                        e2,
+                                        seg1_parts,
+                                        ports1,
+                                        seg2_parts,
+                                        ports2,
+                                        [inter.coords._coords[0], ori],
+                                    )
+                                    break
+                        if matched is not None:
+                            break
 
-                    index1, segment1_parts, ports1 = subpaths1
-                    index2, segment2_parts, ports2 = subpaths2
-                    subpath1 = path1[index1]
-                    subpath2 = path2[index2]
+                    if matched is None:
+                        continue
 
-                    subpath1_1 = [
-                        segment1_parts[0],
-                        subpath1[1],
-                        crossing_ports[ports1[0]],
-                    ]
-                    subpath1_2 = [
-                        segment1_parts[1],
-                        crossing_ports[ports1[1]],
-                        subpath1[2],
-                    ]
-                    subpath2_1 = [
-                        segment2_parts[0],
-                        subpath2[1],
-                        crossing_ports[ports2[0]],
-                    ]
-                    subpath2_2 = [
-                        segment2_parts[1],
-                        crossing_ports[ports2[1]],
-                        subpath2[2],
-                    ]
-
-                    # update the net' paths
-                    path1[index1] = subpath1_1
-                    path1.append(subpath1_2)
-                    path2[index2] = subpath2_1
-                    path2.append(subpath2_2)
+                    (
+                        shared_layer,
+                        e1,
+                        e2,
+                        seg1_parts,
+                        ports1,
+                        seg2_parts,
+                        ports2,
+                        crossing,
+                    ) = matched
+                    crossing_ports = self.add_crossing_component(
+                        crossing, routing_layer=shared_layer
+                    )
+                    _apply_split(e1, seg1_parts, ports1, crossing_ports)
+                    _apply_split(e2, seg2_parts, ports2, crossing_ports)
 
         for net_name, current_net in self._cirdb.dbNets.items():
             if getattr(current_net, "via_num", 0) > 0:
@@ -1210,10 +1356,34 @@ class DrGridRoute(object):
             WL = path1[2] + path2[2]
             print(f"criticalPath: ilmax = {ilmax}, CR = {CR}, WL = {WL}, DRV = {DRV}")
 
-    def add_crossing_component(self, crossing):
+    def add_crossing_component(self, crossing, routing_layer: int = 0):
+        import inspect
+        from functools import partial
+
         point, ori = crossing
+        gds_layer, wg_width, _, layer_info = self._layer_properties(routing_layer)
+        xs = gf.cross_section.strip(width=wg_width, layer=gds_layer)
+        default_arm = inspect.signature(gf.components.crossing).parameters["arm"].default
+
+        is_silicon = (
+            str(layer_info.get("material", "")).strip().lower() == "silicon"
+            or str(layer_info.get("name", "")).strip().lower() == "si"
+            or (not layer_info and gds_layer == (1, 0))
+        )
+        if "crossing_slab_layer" in layer_info:
+            slab_layer = layer_info["crossing_slab_layer"]
+            if isinstance(slab_layer, list):
+                slab_layer = tuple(int(v) for v in slab_layer)
+            arm_fn = partial(default_arm, layer_slab=slab_layer, cross_section=xs)
+            crossing_comp = gf.components.crossing(arm=arm_fn, cross_section=xs)
+        elif is_silicon:
+            crossing_comp = gf.components.crossing(cross_section=xs)
+        else:
+            arm_fn = partial(default_arm, layer_slab=gds_layer, cross_section=xs)
+            crossing_comp = gf.components.crossing(arm=arm_fn, cross_section=xs)
+
         c = gf.Component()
-        ref1 = c << gf.components.crossing()
+        ref1 = c << crossing_comp
         ref1.rotate(ori)
         ref1.move(point)
         c.add_ports(ref1.ports)
